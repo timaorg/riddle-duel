@@ -53,7 +53,7 @@ jobs:
       - name: Install Capacitor & Android platform
         run: |
           npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npm install @capacitor/core @capacitor/cli @capacitor/android typescript
           npx cap add android
           npx cap sync android
 
