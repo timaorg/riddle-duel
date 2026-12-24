@@ -52,10 +52,22 @@ jobs:
 
       - name: Install Capacitor & Android platform
         run: |
-          npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android typescript
+          npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
+          rm -f capacitor.config.ts
+          cat <<'EOF' > capacitor.config.json
+          {
+            "appId": "ru.tima.duelzagadok",
+            "appName": "Дуэль загадок",
+            "webDir": "www",
+            "server": {
+              "androidScheme": "https",
+              "cleartext": false
+            }
+          }
+          EOF
           npx cap add android
           npx cap sync android
+
 
       - name: Build debug APK
         run: |
