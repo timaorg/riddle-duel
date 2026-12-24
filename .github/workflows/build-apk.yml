@@ -45,9 +45,8 @@ jobs:
             cp index.html www/index.html
           elif [ -f v5_4_3.html ]; then
             cp v5_4_3.html www/index.html
-                  sed -i 's|wss://REPLACE_ME|wss://riddle-duel-1.onrender.com|g' www/index.html
-          sed -i 's|ws://localhost:[0-9]\+|wss://riddle-duel-1.onrender.com|g' www/index.html
-          else
+                            sed -i 's|wss://REPLACE_ME|wss://riddle-duel.onrender.com|g' www/index.html
+          sed -i 's|wss://localhost:[0-9]\+|wss://riddle-duel.onrender.com|g' www/index.html
             echo "HTML file not found"
             exit 1
           fi
