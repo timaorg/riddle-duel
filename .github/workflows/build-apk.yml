@@ -9,7 +9,8 @@ jobs:
   build-apk:
     runs-on: ubuntu-latest
     env:
-      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_HOME: /home/runner/android-sdk
+      ANDROID_SDK_ROOT: /home/runner/android-sdk
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -26,48 +27,14 @@ jobs:
           java-version: '17'
 
       - name: Setup Android SDK
+        env:
+          ANDROID_HOME: /home/runner/android-sdk
+          ANDROID_SDK_ROOT: /home/runner/android-sdk
         run: |
-          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          mkdir -p "$SDK_ROOT/licenses"
-          SDKMANAGER="$(find "$SDK_ROOT" -name sdkmanager -type f 2>/dev/null | head -n 1)"
-          if [ -z "$SDKMANAGER" ]; then
-            mkdir -p "$SDK_ROOT/cmdline-tools"
-            curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdtools.zip
-            unzip -q /tmp/cmdtools.zip -d "$SDK_ROOT/cmdline-tools"
-            mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
-            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
-          fi
-          chmod +x "$SDKMANAGER"
-          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses || true
-          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
-
-      - name: Prepare webDir (www)
-        run: |
-          mkdir -p www
-          if [ -f index.html ]; then
-            cp index.html www/index.html
-          elif [ -f v5_4_3.html ]; then
-            cp v5_4_3.html www/index.html
-          else
-            echo "HTML file not found"
-            exit 1
-          fi
-
-      - name: Install Capacitor & Android platform
-        run: |
-          npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android
-          npx cap add android
-          npx cap sync android
-
-      - name: Build debug APK
-        run: |
-          cd android
-          chmod +x ./gradlew
-          ./gradlew assembleDebug
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: duel-zagadok-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          set -e
+          mkdir -p "$ANDROID_HOME/cmdline-tools" "$ANDROID_HOME/licenses"
+          curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdtools.zip
+          unzip -q /tmp/cmdtools.zip -d "$ANDROID_HOME/cmdline-tools"
+          mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses \vert{}\vert{} true "$
+          
