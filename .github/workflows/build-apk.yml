@@ -27,14 +27,45 @@ jobs:
           java-version: '17'
 
       - name: Setup Android SDK
-        env:
-          ANDROID_HOME: /home/runner/android-sdk
-          ANDROID_SDK_ROOT: /home/runner/android-sdk
         run: |
           set -e
-          mkdir -p "$ANDROID_HOME/cmdline-tools" "$ANDROID_HOME/licenses"
+          mkdir -p /home/runner/android-sdk/cmdline-tools /home/runner/android-sdk/licenses
           curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdtools.zip
-          unzip -q /tmp/cmdtools.zip -d "$ANDROID_HOME/cmdline-tools"
-          mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses || true "$
+          unzip -q /tmp/cmdtools.zip -d /home/runner/android-sdk/cmdline-tools
+          mv /home/runner/android-sdk/cmdline-tools/cmdline-tools /home/runner/android-sdk/cmdline-tools/latest
+          yes | /home/runner/android-sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/home/runner/android-sdk --licenses || true
+          /home/runner/android-sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/home/runner/android-sdk "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          echo "ANDROID_HOME=/home/runner/android-sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=/home/runner/android-sdk" >> "$GITHUB_ENV"
+
+      - name: Prepare webDir (www)
+        run: |
+          mkdir -p www
+          if [ -f index.html ]; then
+            cp index.html www/index.html
+          elif [ -f v5_4_3.html ]; then
+            cp v5_4_3.html www/index.html
+          else
+            echo "HTML file not found"
+            exit 1
+          fi
+
+      - name: Install Capacitor & Android platform
+        run: |
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npx cap add android
+          npx cap sync android
+
+      - name: Build debug APK
+        run: |
+          cd android
+          chmod +x ./gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: duel-zagadok-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
           
