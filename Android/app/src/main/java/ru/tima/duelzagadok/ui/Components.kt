@@ -75,11 +75,11 @@ fun GlassCard(
     padding: PaddingValues = PaddingValues(14.dp),
     content: @Composable () -> Unit
 ) {
+    val shape = RoundedCornerShape(20.dp)
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(DuoColors.Card)
-            .border(1.dp, DuoColors.Border, RoundedCornerShape(20.dp))
+            .duoGlass(shape, DuoGlassStyle)
+            .border(1.dp, DuoColors.Border, shape)
             .padding(padding)
     ) { content() }
 }
@@ -113,19 +113,20 @@ fun GhostButton(
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = DuoColors.Card,
-            contentColor = DuoColors.Text,
-            disabledContainerColor = DuoColors.Card,
-            disabledContentColor = DuoColors.Muted
-        ),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
-    ) { Text(text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp) }
+    val shape = RoundedCornerShape(14.dp)
+    // Кнопка-«призрак» из Haze-стекла: настоящий blur фона за кнопкой.
+    Box(
+        modifier = modifier
+            .duoGlass(shape, DuoGlassChipStyle)
+            .border(1.dp, Color(0x33FFFFFF), shape)
+            .clip(shape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+            color = if (enabled) DuoColors.Text else DuoColors.Muted)
+    }
 }
 
 @Composable
@@ -207,8 +208,7 @@ fun TopBar(title: String, onBack: (() -> Unit)? = null, trailing: @Composable Ro
 fun Pill(text: String, modifier: Modifier = Modifier, color: Color = DuoColors.Muted) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(DuoColors.Card)
+            .duoGlass(RoundedCornerShape(999.dp), DuoGlassChipStyle)
             .padding(horizontal = 10.dp, vertical = 5.dp)
     ) { Text(text, fontSize = 12.sp, color = color) }
 }
@@ -258,8 +258,8 @@ fun ScoreBoard(name0: String, score0: Int, name1: String, score1: Int, active0: 
 private fun ScoreBox(name: String, score: Int, active: Boolean, modifier: Modifier) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (active) Color(0x33FF8A3D) else DuoColors.Card)
+            .duoGlass(RoundedCornerShape(16.dp), if (active) DuoGlassChipStyle else DuoGlassStyle)
+            .background(if (active) Color(0x22FF8A3D) else Color.Transparent)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -273,8 +273,8 @@ fun SelectableRow(text: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (selected) Color(0x33FF8A3D) else DuoColors.Card)
+            .duoGlass(RoundedCornerShape(14.dp), DuoGlassStyle)
+            .background(if (selected) Color(0x33FF8A3D) else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp)
     ) { Text(text, color = DuoColors.Text, fontSize = 14.sp) }
@@ -322,8 +322,8 @@ fun PillsRow(
 fun SelectableChip(text: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(if (selected) Color(0x55FF8A3D) else DuoColors.Card)
+            .duoGlass(RoundedCornerShape(999.dp), DuoGlassChipStyle)
+            .background(if (selected) Color(0x33FF8A3D) else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp)
     ) { Text(text, fontSize = 12.sp, color = if (selected) DuoColors.Accent else DuoColors.Text) }

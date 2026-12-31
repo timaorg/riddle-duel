@@ -48,6 +48,10 @@ import ru.tima.duelzagadok.ui.ErrorText
 import ru.tima.duelzagadok.ui.GhostButton
 import ru.tima.duelzagadok.ui.HubBackground
 import ru.tima.duelzagadok.ui.ReadyGlassPanel
+import ru.tima.duelzagadok.ui.DuoGlassChipStyle
+import ru.tima.duelzagadok.ui.DuoGlassStyle
+import ru.tima.duelzagadok.ui.DuoGlassPanelStyle
+import ru.tima.duelzagadok.ui.duoGlass
 import ru.tima.duelzagadok.ui.theme.DuoColors
 
 private val hubBg = Color(0x3312182E)
@@ -95,8 +99,7 @@ fun HubScreen(vm: DuoViewModel) {
                 modifier = Modifier
                     .width(64.dp)
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(Color(0x55100D20))
+                    .duoGlass(RoundedCornerShape(18.dp), DuoGlassPanelStyle)
                     .border(1.dp, hubBorder, RoundedCornerShape(18.dp))
                     .padding(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -217,8 +220,9 @@ fun HubScreen(vm: DuoViewModel) {
 
             // ===== право: профиль, друзья, чат =====
             Column(
-                modifier = Modifier.weight(0.85f).fillMaxSize().clip(RoundedCornerShape(18.dp))
-                    .background(hubBg).border(1.dp, hubBorder, RoundedCornerShape(18.dp)).padding(10.dp),
+                modifier = Modifier.weight(0.85f).fillMaxSize()
+                    .duoGlass(RoundedCornerShape(18.dp), DuoGlassPanelStyle)
+                    .border(1.dp, hubBorder, RoundedCornerShape(18.dp)).padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -240,7 +244,7 @@ fun HubScreen(vm: DuoViewModel) {
                         }
                         friends.take(12).forEach { f ->
                             Row(
-                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x22000000)).padding(6.dp),
+                                modifier = Modifier.fillMaxWidth().duoGlass(RoundedCornerShape(12.dp), DuoGlassChipStyle).padding(6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
@@ -291,8 +295,8 @@ private fun RailButton(icon: String, label: String, active: Boolean, onClick: ()
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (active) Color(0x44FFFFFF) else Color.Transparent)
+            .duoGlass(RoundedCornerShape(12.dp), DuoGlassChipStyle)
+            .background(if (active) Color(0x33FFFFFF) else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(vertical = 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -315,8 +319,8 @@ private fun RowScope.ModeCard(meta: ModeMeta, selected: Boolean, active: Boolean
         modifier = Modifier
             .weight(1f)
             .height(104.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(Brush.linearGradient(grad))
+            .duoGlass(RoundedCornerShape(14.dp), DuoGlassStyle)
+            .background(Brush.linearGradient(grad.map { it.copy(alpha = 0.55f) }))
             .border(
                 if (selected) 2.dp else 1.dp,
                 if (selected) Color(0xFF9FB6FF) else hubBorder,
@@ -344,8 +348,8 @@ private fun TabButton(label: String, active: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .padding(end = 6.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (active) Color(0x44FFFFFF) else Color(0x22000000))
+            .duoGlass(RoundedCornerShape(10.dp), DuoGlassChipStyle)
+            .background(if (active) Color(0x33FFFFFF) else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp)
     ) { Text(label, color = if (active) Color.White else DuoColors.Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
@@ -354,6 +358,6 @@ private fun TabButton(label: String, active: Boolean, onClick: () -> Unit) {
 @Composable
 private fun PillSmall(text: String) {
     Box(
-        modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Color(0x33000000)).padding(horizontal = 8.dp, vertical = 4.dp)
+        modifier = Modifier.duoGlass(RoundedCornerShape(999.dp), DuoGlassChipStyle).padding(horizontal = 8.dp, vertical = 4.dp)
     ) { Text(text, color = DuoColors.Muted, fontSize = 10.sp) }
 }

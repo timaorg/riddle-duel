@@ -48,6 +48,10 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.collectLatest
 import ru.tima.duelzagadok.core.FriendItem
 import ru.tima.duelzagadok.ui.DuoScreen
+import ru.tima.duelzagadok.ui.DuoGlassChipStyle
+import ru.tima.duelzagadok.ui.DuoGlassPanelStyle
+import ru.tima.duelzagadok.ui.DuoGlassStyle
+import ru.tima.duelzagadok.ui.duoGlass
 import ru.tima.duelzagadok.ui.DuoViewModel
 
 private val panelColor = Color(0x80131026)
@@ -83,8 +87,7 @@ fun HomeHubScreen(vm: DuoViewModel) {
                 modifier = Modifier
                     .width(88.dp)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(panelColor)
+                    .duoGlass(RoundedCornerShape(20.dp), DuoGlassPanelStyle)
                     .border(1.dp, panelBorder, RoundedCornerShape(20.dp))
                     .padding(vertical = 8.dp, horizontal = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -122,8 +125,7 @@ fun HomeHubScreen(vm: DuoViewModel) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(panelColor)
+                        .duoGlass(RoundedCornerShape(18.dp), DuoGlassStyle)
                         .border(1.dp, panelBorder, RoundedCornerShape(18.dp))
                         .padding(10.dp)
                 ) {
@@ -150,8 +152,7 @@ fun HomeHubScreen(vm: DuoViewModel) {
                                 }
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(Color(0x33FFFFFF))
+                                        .duoGlass(RoundedCornerShape(10.dp), DuoGlassChipStyle)
                                         .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(10.dp))
                                         .clickable { vm.screen.value = DuoScreen.Friends }
                                         .padding(horizontal = 10.dp, vertical = 6.dp)
@@ -165,8 +166,7 @@ fun HomeHubScreen(vm: DuoViewModel) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0x33FFFFFF))
+                            .duoGlass(RoundedCornerShape(12.dp), DuoGlassChipStyle)
                             .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(12.dp))
                             .clickable { vm.screen.value = DuoScreen.Friends }
                             .padding(vertical = 9.dp),
@@ -197,8 +197,7 @@ fun HomeHubScreen(vm: DuoViewModel) {
                 ) {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xAA14122A))
+                            .duoGlass(RoundedCornerShape(12.dp), DuoGlassChipStyle)
                             .border(1.dp, Color(0x55FFFFFF), RoundedCornerShape(12.dp))
                             .clickable { petIndex++ }
                             .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -239,7 +238,7 @@ private fun RailItem(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .duoGlass(RoundedCornerShape(14.dp), DuoGlassChipStyle)
             .background(if (selected) Color(0x443B5BD6) else Color.Transparent)
             .border(if (selected) 1.dp else 0.dp, if (selected) Color(0x669AA8FF) else Color.Transparent, RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)

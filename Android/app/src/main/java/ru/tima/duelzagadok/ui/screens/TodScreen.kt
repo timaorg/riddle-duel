@@ -44,6 +44,8 @@ import ru.tima.duelzagadok.ui.DuoTextField
 import ru.tima.duelzagadok.ui.DuoViewModel
 import ru.tima.duelzagadok.ui.GhostButton
 import ru.tima.duelzagadok.ui.GlassCard
+import ru.tima.duelzagadok.ui.DuoGlassPanelStyle
+import ru.tima.duelzagadok.ui.duoGlass
 import ru.tima.duelzagadok.ui.OkButton
 import ru.tima.duelzagadok.ui.Pill
 import ru.tima.duelzagadok.ui.theme.DuoColors
@@ -87,8 +89,8 @@ fun TodScreen(vm: DuoViewModel) {
             contentAlignment = Alignment.Center
         ) {
             Box(
-                modifier = Modifier.size(240.dp).clip(CircleShape)
-                    .background(Color(0x14FFFFFF))
+                modifier = Modifier.size(240.dp)
+                    .duoGlass(CircleShape, DuoGlassPanelStyle)
                     .border(1.dp, DuoColors.Border, CircleShape)
             ) {
                 Text(

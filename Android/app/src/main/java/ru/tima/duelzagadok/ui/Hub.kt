@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -25,11 +24,7 @@ fun HubBackground(modifier: Modifier = Modifier, active: Boolean = true) {
     Box(modifier = modifier.fillMaxSize().background(
         Brush.verticalGradient(listOf(Color(0xFF141022), Color(0xFF1A1233), Color(0xFF0E0B1C)))
     )) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .blur(60.dp)
-        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -75,11 +70,11 @@ fun HubBackground(modifier: Modifier = Modifier, active: Boolean = true) {
 
 @Composable
 fun ReadyGlassPanel(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val shape = RoundedCornerShape(18.dp)
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(Color(0x3312182E))
-            .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(18.dp))
+            .duoGlass(shape, DuoGlassPanelStyle)
+            .border(1.dp, Color(0x33FFFFFF), shape)
             .padding(12.dp)
     ) { content() }
 }

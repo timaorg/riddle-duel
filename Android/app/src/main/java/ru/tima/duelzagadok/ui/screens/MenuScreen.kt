@@ -49,6 +49,8 @@ import ru.tima.duelzagadok.ui.DuoViewModel
 import ru.tima.duelzagadok.ui.ErrorText
 import ru.tima.duelzagadok.ui.GhostButton
 import ru.tima.duelzagadok.ui.GlassCard
+import ru.tima.duelzagadok.ui.DuoGlassStyle
+import ru.tima.duelzagadok.ui.duoGlass
 import ru.tima.duelzagadok.ui.Pill
 import ru.tima.duelzagadok.ui.SelectableChip
 import ru.tima.duelzagadok.ui.SectionTitle
@@ -239,8 +241,8 @@ fun MenuScreen(vm: DuoViewModel) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(if (isSelected) Color(0x33FF8A3D) else DuoColors.Card)
+                    .duoGlass(RoundedCornerShape(16.dp), DuoGlassStyle)
+                    .background(if (isSelected) Color(0x33FF8A3D) else Color.Transparent)
                     .clickable { selected = meta.mode; vm.controller.selectedMenuMode = meta.mode }
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically

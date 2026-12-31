@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,6 +36,7 @@ import ru.tima.duelzagadok.ui.screens.TodScreen
 import ru.tima.duelzagadok.ui.screens.WatchScreen
 import ru.tima.duelzagadok.ui.screens.WordsScreen
 import ru.tima.duelzagadok.ui.theme.DuoColors
+import dev.chrisbanes.haze.hazeSource
 import androidx.compose.foundation.background
 
 enum class DuoScreen {
@@ -50,6 +52,7 @@ fun DuoVersusRoot() {
     val music = remember { MenuMusic(context) }
     var chatFriend by remember { mutableStateOf<FriendItem?>(null) }
     var showSplash by remember { mutableStateOf(true) }
+    val hazeState = rememberDuoHazeState()
 
     BackHandler(enabled = !showSplash && screen != DuoScreen.Home) {
         if (screen == DuoScreen.Menu) {
@@ -75,8 +78,9 @@ fun DuoVersusRoot() {
                 vm.screen.value = DuoScreen.Home
             })
         } else {
-            HubBackground()
-            Box(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
+            CompositionLocalProvider(LocalDuoHazeState provides hazeState) {
+                HubBackground(modifier = Modifier.hazeSource(hazeState))
+                Box(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
                 AnimatedContent(
                     targetState = screen,
                     transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(160)) },
@@ -126,6 +130,7 @@ fun DuoVersusRoot() {
                             onPickFriend = { chatFriend = it }
                         )
                     }
+                }
                 }
             }
         }

@@ -50,7 +50,9 @@ import ru.tima.duelzagadok.ui.DuoTextField
 import ru.tima.duelzagadok.ui.ErrorText
 import ru.tima.duelzagadok.ui.GhostButton
 import ru.tima.duelzagadok.ui.GlassCard
-import ru.tima.duelzagadok.ui.HubBackground
+import ru.tima.duelzagadok.ui.DuoGlassChipStyle
+import ru.tima.duelzagadok.ui.DuoGlassPanelStyle
+import ru.tima.duelzagadok.ui.duoGlass
 import ru.tima.duelzagadok.ui.SectionTitle
 import ru.tima.duelzagadok.ui.TopBar
 import ru.tima.duelzagadok.ui.theme.DuoColors
@@ -323,8 +325,8 @@ fun SettingsScreen(
                 listOf("ПРОФИЛЬ", "АККАУНТ").forEachIndexed { i, label ->
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (tab == i) Color(0x44FFFFFF) else Color(0x22000000))
+                            .duoGlass(RoundedCornerShape(12.dp), DuoGlassChipStyle)
+                            .background(if (tab == i) Color(0x22FFFFFF) else Color.Transparent)
                             .clickable { tab = i }
                             .padding(horizontal = 16.dp, vertical = 8.dp)
                     ) { Text(label, color = if (tab == i) Color.White else DuoColors.Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
@@ -332,8 +334,8 @@ fun SettingsScreen(
             }
             Spacer(Modifier.height(10.dp))
             Box(
-                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp))
-                    .background(Color(0x3312182E))
+                modifier = Modifier.fillMaxSize()
+                    .duoGlass(RoundedCornerShape(18.dp), DuoGlassPanelStyle)
                     .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(18.dp))
                     .padding(14.dp)
             ) {
