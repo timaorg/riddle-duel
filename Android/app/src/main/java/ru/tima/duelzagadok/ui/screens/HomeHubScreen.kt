@@ -81,6 +81,16 @@ fun HomeHubScreen(vm: DuoViewModel) {
         ?: user?.email?.substringBefore("@") ?: "войдите в аккаунт"
 
     Box(modifier = Modifier.fillMaxSize()) {
+        // Панда — по центру всего экрана, за панелями
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            val kinds = PetKind.entries
+            val kind = kinds[petIndex % kinds.size]
+            HubPet(
+                kind = kind,
+                modifier = Modifier.size(300.dp)
+            )
+        }
+
         Row(modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp)) {
             // ===== ЛЕВЫЙ РЕЙЛ =====
             Column(
@@ -104,92 +114,82 @@ fun HomeHubScreen(vm: DuoViewModel) {
             }
             Spacer(Modifier.width(12.dp))
 
-            // ===== ПРОФИЛЬ + ДРУЗЬЯ =====
-            Column(modifier = Modifier.width(310.dp).fillMaxHeight()) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // ===== ПРОФИЛЬ + УМЕНЬШЕННАЯ ПАНЕЛЬ ДРУЗЕЙ =====
+            Column(modifier = Modifier.width(196.dp).fillMaxHeight()) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(
                         modifier = Modifier
-                            .size(66.dp)
+                            .size(54.dp)
                             .clip(RoundedCornerShape(999.dp))
                             .border(1.5.dp, Color(0x66FFFFFF), RoundedCornerShape(999.dp))
                     ) {
-                        AvatarView(profile?.photo ?: user?.photoUrl?.toString().orEmpty(), 66)
+                        AvatarView(profile?.photo ?: user?.photoUrl?.toString().orEmpty(), 54)
                     }
                     Column {
-                        Text(nick, color = Color.White, fontWeight = FontWeight.Black, fontSize = 24.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(sub, color = Color(0xFFCDD4F2), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(nick, color = Color.White, fontWeight = FontWeight.Black, fontSize = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(sub, color = Color(0xFFCDD4F2), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f)
-                        .duoGlass(RoundedCornerShape(18.dp), DuoGlassStyle)
-                        .border(1.dp, panelBorder, RoundedCornerShape(18.dp))
-                        .padding(10.dp)
+                        .fillMaxHeight(0.58f)
+                        .duoGlass(RoundedCornerShape(16.dp), DuoGlassStyle)
+                        .border(1.dp, panelBorder, RoundedCornerShape(16.dp))
+                        .padding(8.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        Text("Друзья", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text("Друзья", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Spacer(Modifier.weight(1f))
-                        Text("+${friends.size}", color = hubViolet, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text("+${friends.size}", color = hubViolet, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(3.dp))
                     LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         if (friends.isEmpty()) {
-                            item { Text("Друзей пока нет", color = Color(0xFFCDD4F2), fontSize = 12.sp) }
+                            item { Text("Друзей пока нет", color = Color(0xFFCDD4F2), fontSize = 11.sp) }
                         }
                         items(friends) { f ->
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                AvatarView(f.photo, 36)
+                                AvatarView(f.photo, 28)
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(f.nick.ifEmpty { "Игрок" }, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(if (f.username.isNotEmpty()) "@${f.username}" else "в друзьях", color = Color(0xFFB9C0E0), fontSize = 11.sp, maxLines = 1)
+                                    Text(f.nick.ifEmpty { "Игрок" }, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(if (f.username.isNotEmpty()) "@${f.username}" else "в друзьях", color = Color(0xFFB9C0E0), fontSize = 9.sp, maxLines = 1)
                                 }
                                 Box(
                                     modifier = Modifier
-                                        .duoGlass(RoundedCornerShape(10.dp), DuoGlassChipStyle)
-                                        .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(10.dp))
+                                        .duoGlass(RoundedCornerShape(9.dp), DuoGlassChipStyle)
+                                        .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(9.dp))
                                         .clickable { vm.screen.value = DuoScreen.Friends }
-                                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                                        .padding(horizontal = 7.dp, vertical = 4.dp)
                                 ) {
-                                    Text("Пригл.", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Пригл.", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(4.dp))
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .duoGlass(RoundedCornerShape(12.dp), DuoGlassChipStyle)
-                            .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(12.dp))
+                            .duoGlass(RoundedCornerShape(11.dp), DuoGlassChipStyle)
+                            .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(11.dp))
                             .clickable { vm.screen.value = DuoScreen.Friends }
-                            .padding(vertical = 9.dp),
+                            .padding(vertical = 7.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("+ Найти друзей", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("+ Найти друзей", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
+
             Spacer(Modifier.width(12.dp))
-
-            // ===== ЦЕНТР: ПИТОМЕЦ + КНОПКИ =====
             Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                val kinds = PetKind.entries
-                val kind = kinds[petIndex % kinds.size]
-                HubPet(
-                    kind = kind,
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .padding(bottom = 36.dp)
-                        .size(360.dp)
-                )
-
+                // ===== КНОПКИ СПРАВА ВНИЗУ =====
                 Column(
                     modifier = Modifier.align(Alignment.BottomEnd),
                     horizontalAlignment = Alignment.End,
