@@ -46,9 +46,10 @@ data class OverlayResult(val correct: Boolean, val answer: String, val custom: S
  */
 class GameController(
     context: Context,
-    private val store: RoomStore = RoomStore(context)
+    private val store: RoomStore = RoomStore(context),
+    scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 ) {
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    val scope: CoroutineScope = scope
     private val socket = RoomSocket(scope)
     val roomAccount = RoomAccountRepository(context)
     private var saveRoomJob: Job? = null
@@ -332,6 +333,7 @@ class GameController(
     // ===== навигация и выбор режима =====
 
     fun selectMode(mode: Mode) {
+        selectedMenuMode = mode
         if (!isHost()) {
             socket.sendIntent("selectMode", buildJsonObject { put("mode", mode.id) })
             return
@@ -360,6 +362,7 @@ class GameController(
     }
 
     fun launchMode(mode: Mode) {
+        selectedMenuMode = mode
         when (mode) {
             Mode.Riddle -> enterRiddleMode()
             Mode.Checkers -> enterCheckersMode()

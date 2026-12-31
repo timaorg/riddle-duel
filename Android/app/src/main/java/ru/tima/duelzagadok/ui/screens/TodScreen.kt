@@ -38,6 +38,8 @@ import ru.tima.duelzagadok.game.TodLogic
 import ru.tima.duelzagadok.ui.AccentButton
 import ru.tima.duelzagadok.ui.ChatBubble
 import ru.tima.duelzagadok.ui.DuoScreen
+import ru.tima.duelzagadok.ui.PillsRow
+import ru.tima.duelzagadok.ui.ModeTopBar
 import ru.tima.duelzagadok.ui.DuoTextField
 import ru.tima.duelzagadok.ui.DuoViewModel
 import ru.tima.duelzagadok.ui.GhostButton
@@ -65,7 +67,8 @@ fun TodScreen(vm: DuoViewModel) {
     val p1 = r.players.getOrNull(1)?.ifEmpty { "Игрок 2" } ?: "Игрок 2"
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        ModeTopBar("Правда или действие") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Menu }
+        PillsRow {
             Pill("Комната: ${r.key}")
             Pill("Вы: ${if (myRole == 0) p0 else p1}")
             Pill(
@@ -77,8 +80,6 @@ fun TodScreen(vm: DuoViewModel) {
                     else -> "Ожидание"
                 }
             )
-            Spacer(Modifier.weight(1f))
-            GhostButton("В меню") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Menu }
         }
         Spacer(Modifier.height(8.dp))
         Box(

@@ -36,6 +36,8 @@ import ru.tima.duelzagadok.game.CheckersLogic
 import ru.tima.duelzagadok.ui.AccentButton
 import ru.tima.duelzagadok.ui.ChatBubble
 import ru.tima.duelzagadok.ui.DuoScreen
+import ru.tima.duelzagadok.ui.PillsRow
+import ru.tima.duelzagadok.ui.ModeTopBar
 import ru.tima.duelzagadok.ui.DuoTextField
 import ru.tima.duelzagadok.ui.DuoViewModel
 import ru.tima.duelzagadok.ui.GhostButton
@@ -62,12 +64,11 @@ fun CheckersScreen(vm: DuoViewModel) {
     val myTurn = r.turn == mySide
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        ModeTopBar("Шашки") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Menu }
+        PillsRow {
             Pill("Комната: ${r.key}")
             Pill("Сторона: ${if (mySide == "w") "Белые" else "Чёрные"}")
             Pill(if (r.finished) "Финал" else "Ход: ${if (r.turn == "w") "Белые" else "Чёрные"}")
-            Spacer(Modifier.weight(1f))
-            GhostButton("В меню") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Menu }
         }
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

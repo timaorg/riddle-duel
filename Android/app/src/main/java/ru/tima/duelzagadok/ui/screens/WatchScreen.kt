@@ -41,6 +41,8 @@ import ru.tima.duelzagadok.game.WatchLogic
 import ru.tima.duelzagadok.ui.AccentButton
 import ru.tima.duelzagadok.ui.ChatBubble
 import ru.tima.duelzagadok.ui.DuoScreen
+import ru.tima.duelzagadok.ui.PillsRow
+import ru.tima.duelzagadok.ui.ModeTopBar
 import ru.tima.duelzagadok.ui.DuoTextField
 import ru.tima.duelzagadok.ui.DuoViewModel
 import ru.tima.duelzagadok.ui.GhostButton
@@ -145,12 +147,11 @@ fun WatchScreen(vm: DuoViewModel) {
     }
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        ModeTopBar("Смотреть вместе") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Menu }
+        PillsRow {
             Pill("Комната: ${r.key}")
             Pill("Вы: ${r.players.getOrNull(vm.controller.myRole.value)?.ifEmpty { null } ?: "Игрок"}")
             Pill(if (r.playing) "Идёт" else "Пауза")
-            Spacer(Modifier.weight(1f))
-            GhostButton("В меню") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Menu }
         }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

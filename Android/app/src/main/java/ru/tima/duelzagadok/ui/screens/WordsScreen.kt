@@ -32,6 +32,8 @@ import ru.tima.duelzagadok.game.WordsLogic
 import ru.tima.duelzagadok.ui.AccentButton
 import ru.tima.duelzagadok.ui.ChatBubble
 import ru.tima.duelzagadok.ui.DuoScreen
+import ru.tima.duelzagadok.ui.PillsRow
+import ru.tima.duelzagadok.ui.ModeTopBar
 import ru.tima.duelzagadok.ui.DuoTextField
 import ru.tima.duelzagadok.ui.DuoViewModel
 import ru.tima.duelzagadok.ui.GhostButton
@@ -86,12 +88,13 @@ fun WordsScreen(vm: DuoViewModel) {
             .verticalScroll(rememberScrollState())
             .padding(14.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Pill("Комната: ${r.key}")
-            Pill("Всё: города, машины, имена, названия, страны")
-            Spacer(Modifier.weight(1f))
+        ModeTopBar("Слова") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Menu }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PillsRow {
+                Pill("Комната: ${r.key}")
+                Pill("Всё: города, машины, имена, названия, страны")
+            }
             GhostButton("Рестарт") { vm.controller.resetWords() }
-            GhostButton("В меню") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Menu }
         }
         Spacer(Modifier.height(8.dp))
         ScoreBoard(

@@ -35,6 +35,8 @@ import ru.tima.duelzagadok.ui.AccentButton
 import ru.tima.duelzagadok.ui.BadButton
 import ru.tima.duelzagadok.ui.ChatBubble
 import ru.tima.duelzagadok.ui.DuoScreen
+import ru.tima.duelzagadok.ui.PillsRow
+import ru.tima.duelzagadok.ui.ModeTopBar
 import ru.tima.duelzagadok.ui.DuoTextField
 import ru.tima.duelzagadok.ui.DuoViewModel
 import ru.tima.duelzagadok.ui.GhostButton
@@ -88,11 +90,10 @@ fun RiddleScreen(vm: DuoViewModel) {
     val host = vm.controller.isHost()
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        ModeTopBar("Загадки") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Menu }
+        PillsRow {
             Pill("Комната: ${r.key} (${r.duration}с)")
             Pill(GameData.levelLabels[r.level] ?: "Лёгкий")
-            Spacer(Modifier.weight(1f))
-            GhostButton("Выйти") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Menu }
         }
         Spacer(Modifier.height(8.dp))
         ScoreBoard(

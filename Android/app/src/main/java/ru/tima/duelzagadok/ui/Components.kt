@@ -10,6 +10,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -280,6 +282,38 @@ fun SelectableRow(text: String, selected: Boolean, onClick: () -> Unit) {
 
 @Composable
 fun SpacerH(height: Int) { Spacer(Modifier.height(height.dp)) }
+
+@Composable
+fun ModeTopBar(title: String, onExit: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            title,
+            color = DuoColors.Text,
+            fontWeight = FontWeight.Bold,
+            fontSize = 18.sp,
+            maxLines = 1,
+            modifier = Modifier.weight(1f)
+        )
+        GhostButton("В главное меню", onClick = onExit)
+    }
+}
+
+@Composable
+fun PillsRow(content: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        content = content
+    )
+}
 
 @Composable
 fun SelectableChip(text: String, selected: Boolean, onClick: () -> Unit) {

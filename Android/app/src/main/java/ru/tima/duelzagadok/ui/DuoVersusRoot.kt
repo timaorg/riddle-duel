@@ -18,7 +18,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
-import kotlinx.coroutines.delay
 import ru.tima.duelzagadok.audio.MenuMusic
 import ru.tima.duelzagadok.core.FriendItem
 import ru.tima.duelzagadok.ui.screens.AuthScreen
@@ -35,14 +34,6 @@ import ru.tima.duelzagadok.ui.screens.WatchScreen
 import ru.tima.duelzagadok.ui.screens.WordsScreen
 import ru.tima.duelzagadok.ui.theme.DuoColors
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 enum class DuoScreen {
     Home, Menu, Game, Words, Checkers, TruthOrDare, Watch,
@@ -58,22 +49,21 @@ fun DuoVersusRoot() {
     var chatFriend by remember { mutableStateOf<FriendItem?>(null) }
     var showSplash by remember { mutableStateOf(true) }
 
-    LaunchedEffect(Unit) {
-        delay(1400)
-        showSplash = false
-    }
-    LaunchedEffect(screen) {
-        if (screen == DuoScreen.Menu || screen == DuoScreen.Home) music.play() else music.pause()
+    LaunchedEffect(showSplash, screen) {
+        if (!showSplash && (screen == DuoScreen.Menu || screen == DuoScreen.Home)) music.play() else music.pause()
     }
     DisposableEffect(Unit) {
         onDispose { music.release() }
     }
 
     Box(modifier = Modifier.fillMaxSize().background(DuoColors.Bg)) {
-        LiquidBackground()
-        if (showSplash && screen == DuoScreen.Home) {
-            HomeSplash()
+        if (showSplash) {
+            VexelSplash(onDone = {
+                showSplash = false
+                vm.screen.value = DuoScreen.Menu
+            })
         } else {
+            LiquidBackground()
             Box(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
                 AnimatedContent(
                     targetState = screen,
@@ -125,22 +115,6 @@ fun DuoVersusRoot() {
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun HomeSplash() {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                "DuoVersus",
-                fontSize = 46.sp,
-                fontWeight = FontWeight.Black,
-                color = DuoColors.Text
-            )
-            Spacer(Modifier.height(10.dp))
-            Text("Дуэль и режимы на двоих", fontSize = 16.sp, color = DuoColors.Muted)
         }
     }
 }

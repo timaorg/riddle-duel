@@ -73,7 +73,7 @@ fun MenuScreen(vm: DuoViewModel) {
     val shared by vm.controller.shared.collectAsState()
     val connected by vm.controller.connected.collectAsState()
     val wsError by vm.controller.wsError.collectAsState()
-    var selected by remember { mutableStateOf(Mode.Riddle) }
+    var selected by remember { mutableStateOf(vm.controller.selectedMenuMode) }
     var nick by remember { mutableStateOf("") }
     var joinKey by remember { mutableStateOf("") }
     var err by remember { mutableStateOf("") }
@@ -248,10 +248,15 @@ fun MenuScreen(vm: DuoViewModel) {
                     Text(meta.title, color = DuoColors.Text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Text(meta.desc, color = DuoColors.Muted, fontSize = 12.sp)
                 }
-                Text(if (isSelected) "выбрано" else "выбрать", color = if (isSelected) DuoColors.Accent else DuoColors.Muted, fontSize = 12.sp)
+                val active = modeInProgress(vm, meta.mode)
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(if (isSelected) "выбрано" else "выбрать", color = if (isSelected) DuoColors.Accent else DuoColors.Muted, fontSize = 12.sp)
+                    if (active) Text("идёт", color = DuoColors.Ok, fontSize = 11.sp)
+                }
             }
         }
-        AccentButton("Играть", Modifier.fillMaxWidth()) {
+        val continueMode = modeInProgress(vm, selected)
+        AccentButton(if (continueMode) "Продолжить «${modeMetas.first { it.mode == selected }.title}»" else "Играть", Modifier.fillMaxWidth()) {
             val key = sharedRoom?.key
             if (key == null) {
                 // если комнаты нет — создаём и запускаем
@@ -298,6 +303,14 @@ fun MenuScreen(vm: DuoViewModel) {
         }
         Spacer(Modifier.height(20.dp))
     }
+}
+
+private fun modeInProgress(vm: DuoViewModel, mode: Mode): Boolean = when (mode) {
+    Mode.Riddle -> vm.controller.riddle.value != null && vm.controller.riddle.value?.finished == false
+    Mode.Checkers -> vm.controller.checkers.value != null && vm.controller.checkers.value?.finished == false
+    Mode.Words -> vm.controller.words.value != null
+    Mode.TruthOrDare -> vm.controller.tod.value != null
+    Mode.Watch -> vm.controller.watch.value != null
 }
 
 private fun accountPhoto(vm: DuoViewModel): String = vm.account.photo()
