@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.JsonArray
@@ -210,6 +211,19 @@ class GameController(
     /** Приглашение друга: подключаемся гостем к комнате хоста. */
     fun acceptInvite(roomKey: String, nick: String) {
         joinRoom(roomKey, nick.ifEmpty { myNick.value })
+    }
+
+    /** Восстановление комнаты после перезапуска с сохранением роли. */
+    fun restoreSession(roomKey: String, role: Int, nick: String) {
+        if (roomKey.isEmpty()) return
+        setNick(nick.ifEmpty { myNick.value })
+        sharedKey = roomKey
+        currentKey = roomKey
+        lastLaunchedModeSeq = 0
+        myRole.value = if (role == 1) 1 else 0
+        val cached = store.readShared(roomKey)
+        if (cached != null) shared.value = cached
+        connectSocket(roomKey, myRole.value)
     }
 
     // ===== общая комната =====
@@ -1329,5 +1343,6 @@ class GameController(
     fun cleanup() {
         stopTicker()
         socket.disconnect()
+        scope.cancel()
     }
 }

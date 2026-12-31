@@ -23,11 +23,7 @@ class DuoViewModel(app: Application) : AndroidViewModel(app) {
         // восстанавливаем сессию комнаты
         val session = store.session()
         if (session != null && session.first.isNotEmpty()) {
-            controller.myRole.value = session.second
-            if (session.third.isNotEmpty()) controller.setNick(session.third)
-            controller.sharedKey = session.first
-            controller.currentKey = session.first
-            controller.joinRoom(session.first, controller.myNick.value.ifEmpty { session.third.ifEmpty { "Игрок" } })
+            controller.restoreSession(session.first, session.second, session.third)
         }
         viewModelScope.launch {
             controller.events.collect { e ->
