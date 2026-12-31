@@ -3,6 +3,7 @@ package ru.tima.duelzagadok.ui.screens
 import android.graphics.BitmapFactory
 import android.util.Base64
 import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
@@ -214,8 +215,9 @@ private fun GoogleSignInButton(
                     .addCredentialOption(option)
                     .build()
                 val credential = manager.getCredential(ctx, request).credential
-                if (credential is GoogleIdTokenCredential) {
-                    account.signInWithGoogle(credential.idToken)
+                val idToken = extractGoogleIdToken(credential)
+                if (!idToken.isNullOrEmpty()) {
+                    account.signInWithGoogle(idToken)
                     ok = true
                 } else {
                     message = "Google не вернул данные для входа"
@@ -230,6 +232,17 @@ private fun GoogleSignInButton(
         }
     }
 }
+
+/** Credential Manager отдаёт Google-токен как CustomCredential с типом Google ID. */
+private fun extractGoogleIdToken(credential: androidx.credentials.Credential): String? = runCatching {
+    when {
+        credential is GoogleIdTokenCredential -> credential.idToken
+        credential is CustomCredential &&
+            credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL ->
+            GoogleIdTokenCredential.createFrom(credential.data).idToken
+        else -> null
+    }
+}.getOrNull()
 
 @Composable
 fun ProfileScreen(
@@ -336,7 +349,8 @@ fun ProfileScreen(
 @Composable
 fun SettingsScreen(
     account: AccountRepository,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenAuth: () -> Unit = {}
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -443,7 +457,15 @@ fun SettingsScreen(
                         if (user == null) {
                             Text("Войдите в аккаунт", color = DuoColors.Muted)
                             Spacer(Modifier.height(8.dp))
-                            AccentButton("Войти или создать аккаунт", Modifier.fillMaxWidth()) { onBack() }
+                            AccentButton("Войти или создать аккаунт", Modifier.fillMaxWidth()) { onOpenAuth() }
+                            Spacer(Modifier.height(8.dp))
+                            GoogleSignInButton(
+                                account = account,
+                                enabled = !busy,
+                                onBusy = { b, msg -> busy = b; error = msg },
+                                onSuccess = { error = "Вход через Google выполнен" }
+                            )
+                            ErrorText(error)
                         } else {
                             if (!user!!.isEmailVerified) {
                                 AccentButton("Подтвердить почту", Modifier.fillMaxWidth()) {

@@ -107,7 +107,8 @@ fun DuoVersusRoot() {
                         )
                         DuoScreen.Settings -> SettingsScreen(
                             account = vm.account,
-                            onBack = { vm.screen.value = DuoScreen.Home }
+                            onBack = { vm.screen.value = DuoScreen.Home },
+                            onOpenAuth = { vm.screen.value = DuoScreen.Auth }
                         )
                         DuoScreen.Friends -> FriendsScreen(
                             account = vm.account,
