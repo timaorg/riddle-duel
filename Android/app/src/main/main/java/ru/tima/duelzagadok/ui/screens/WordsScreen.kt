@@ -48,10 +48,20 @@ fun WordsScreen(vm: DuoViewModel) {
     var input by remember { mutableStateOf("") }
     var flash by remember { mutableStateOf(false) }
 
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(room?.lastAlert?.seq) {
         val alert = room?.lastAlert ?: return@LaunchedEffect
         if (alert.seq > 0) {
             flash = true
+            runCatching {
+                val vib = ctx.getSystemService(android.content.Context.VIBRATOR_SERVICE) as android.os.Vibrator
+                if (android.os.Build.VERSION.SDK_INT >= 26) {
+                    vib.vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 120, 60, 140), -1))
+                } else {
+                    @Suppress("DEPRECATION")
+                    vib.vibrate(longArrayOf(0, 120, 60, 140), -1)
+                }
+            }
         }
     }
     if (flash) {

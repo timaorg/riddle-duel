@@ -186,6 +186,8 @@ fun ProfileScreen(
     var username by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var showPwd by remember { mutableStateOf(false) }
+    var newPwd by remember { mutableStateOf("") }
 
     LaunchedEffect(profile) {
         nick = profile?.nick ?: ""
@@ -243,6 +245,21 @@ fun ProfileScreen(
                         runCatching { account.sendEmailVerification() }
                             .onSuccess { Toast.makeText(ctx, "Письмо отправлено на ${user?.email}", Toast.LENGTH_SHORT).show() }
                             .onFailure { error = "Не удалось отправить письмо" }
+                    }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            GhostButton("Сменить пароль", Modifier.fillMaxWidth()) { showPwd = !showPwd; error = "" }
+            if (showPwd) {
+                DuoTextField(newPwd, { newPwd = it }, "Новый пароль (минимум 6 символов)", Modifier.fillMaxWidth(), password = true)
+                AccentButton("Применить пароль", Modifier.fillMaxWidth(), enabled = !busy) {
+                    if (newPwd.length < 6) { error = "Пароль слишком короткий"; return@AccentButton }
+                    busy = true
+                    scope.launch {
+                        runCatching { account.changePassword(newPwd) }
+                            .onSuccess { error = "Пароль изменён"; newPwd = ""; showPwd = false }
+                            .onFailure { error = AccountRepository.authErrorText(it.message, "Не удалось сменить пароль") }
+                        busy = false
                     }
                 }
             }
