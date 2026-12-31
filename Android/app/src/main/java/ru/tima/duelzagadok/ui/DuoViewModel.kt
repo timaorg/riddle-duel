@@ -32,7 +32,7 @@ class DuoViewModel(app: Application) : AndroidViewModel(app) {
                         val target = DuoScreen.entries.firstOrNull { it.name.lowercase() == e.removePrefix("screen").lowercase() }
                         if (target != null) screen.value = target
                     }
-                    e == "hostMenu" -> screen.value = DuoScreen.Menu
+                    e == "hostMenu" -> screen.value = DuoScreen.Home
                     e.startsWith("authNav:") -> {
                         val target = DuoScreen.entries.firstOrNull {
                             it.name.lowercase() == e.removePrefix("authNav:").removePrefix("screen").lowercase()

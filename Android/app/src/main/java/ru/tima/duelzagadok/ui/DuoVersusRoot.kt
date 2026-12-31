@@ -25,6 +25,7 @@ import ru.tima.duelzagadok.ui.screens.AuthScreen
 import ru.tima.duelzagadok.ui.screens.ChatScreen
 import ru.tima.duelzagadok.ui.screens.CheckersScreen
 import ru.tima.duelzagadok.ui.screens.FriendsScreen
+import ru.tima.duelzagadok.ui.screens.HomeHubScreen
 import ru.tima.duelzagadok.ui.screens.HubScreen
 import ru.tima.duelzagadok.ui.screens.ProfileScreen
 import ru.tima.duelzagadok.ui.screens.RequestsScreen
@@ -50,11 +51,15 @@ fun DuoVersusRoot() {
     var chatFriend by remember { mutableStateOf<FriendItem?>(null) }
     var showSplash by remember { mutableStateOf(true) }
 
-    BackHandler(enabled = !showSplash && screen != DuoScreen.Home && screen != DuoScreen.Menu) {
-        val isMode = screen == DuoScreen.Game || screen == DuoScreen.Words ||
-            screen == DuoScreen.Checkers || screen == DuoScreen.TruthOrDare || screen == DuoScreen.Watch
-        if (isMode) vm.controller.leaveToMenu()
-        vm.screen.value = DuoScreen.Menu
+    BackHandler(enabled = !showSplash && screen != DuoScreen.Home) {
+        if (screen == DuoScreen.Menu) {
+            vm.screen.value = DuoScreen.Home
+        } else {
+            val isMode = screen == DuoScreen.Game || screen == DuoScreen.Words ||
+                screen == DuoScreen.Checkers || screen == DuoScreen.TruthOrDare || screen == DuoScreen.Watch
+            if (isMode) vm.controller.leaveToMenu()
+            vm.screen.value = DuoScreen.Home
+        }
     }
     LaunchedEffect(showSplash, screen) {
         if (!showSplash && (screen == DuoScreen.Menu || screen == DuoScreen.Home)) music.play() else music.pause()
@@ -67,7 +72,7 @@ fun DuoVersusRoot() {
         if (showSplash) {
             VexelSplash(onDone = {
                 showSplash = false
-                vm.screen.value = DuoScreen.Menu
+                vm.screen.value = DuoScreen.Home
             })
         } else {
             HubBackground()
@@ -78,7 +83,8 @@ fun DuoVersusRoot() {
                     label = "screen"
                 ) { target ->
                     when (target) {
-                        DuoScreen.Home, DuoScreen.Menu -> HubScreen(vm)
+                        DuoScreen.Home -> HomeHubScreen(vm)
+                        DuoScreen.Menu -> HubScreen(vm)
                         DuoScreen.Game -> RiddleScreen(vm)
                         DuoScreen.Words -> WordsScreen(vm)
                         DuoScreen.Checkers -> CheckersScreen(vm)
@@ -86,23 +92,23 @@ fun DuoVersusRoot() {
                         DuoScreen.Watch -> WatchScreen(vm)
                         DuoScreen.Profile -> ProfileScreen(
                             account = vm.account,
-                            onBack = { vm.screen.value = DuoScreen.Menu },
+                            onBack = { vm.screen.value = DuoScreen.Home },
                             onOpenSettings = { vm.screen.value = DuoScreen.Settings },
                             onOpenAuth = { vm.screen.value = DuoScreen.Auth }
                         )
                         DuoScreen.Auth -> AuthScreen(
                             account = vm.account,
-                            onBack = { vm.screen.value = DuoScreen.Menu },
-                            onSuccess = { vm.screen.value = DuoScreen.Menu }
+                            onBack = { vm.screen.value = DuoScreen.Home },
+                            onSuccess = { vm.screen.value = DuoScreen.Home }
                         )
                         DuoScreen.Settings -> SettingsScreen(
                             account = vm.account,
-                            onBack = { vm.screen.value = DuoScreen.Menu }
+                            onBack = { vm.screen.value = DuoScreen.Home }
                         )
                         DuoScreen.Friends -> FriendsScreen(
                             account = vm.account,
                             friends = vm.friends,
-                            onBack = { vm.screen.value = DuoScreen.Menu },
+                            onBack = { vm.screen.value = DuoScreen.Home },
                             onOpenChat = { chatFriend = it; vm.screen.value = DuoScreen.Chat },
                             currentRoomKey = vm.controller.shared.value?.key ?: "",
                             onInvited = {}
@@ -110,13 +116,13 @@ fun DuoVersusRoot() {
                         DuoScreen.Requests -> RequestsScreen(
                             account = vm.account,
                             friends = vm.friends,
-                            onBack = { vm.screen.value = DuoScreen.Menu }
+                            onBack = { vm.screen.value = DuoScreen.Home }
                         )
                         DuoScreen.Chat -> ChatScreen(
                             account = vm.account,
                             friends = vm.friends,
                             friend = chatFriend,
-                            onBack = { vm.screen.value = DuoScreen.Menu },
+                            onBack = { vm.screen.value = DuoScreen.Home },
                             onPickFriend = { chatFriend = it }
                         )
                     }

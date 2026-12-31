@@ -67,7 +67,7 @@ fun TodScreen(vm: DuoViewModel) {
     val p1 = r.players.getOrNull(1)?.ifEmpty { "Игрок 2" } ?: "Игрок 2"
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) {
-        ModeTopBar("Правда или действие") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Menu }
+        ModeTopBar("Правда или действие") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Home }
         PillsRow {
             Pill("Комната: ${r.key}")
             Pill("Вы: ${if (myRole == 0) p0 else p1}")

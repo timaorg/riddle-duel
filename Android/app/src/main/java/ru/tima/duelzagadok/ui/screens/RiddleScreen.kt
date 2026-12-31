@@ -90,7 +90,7 @@ fun RiddleScreen(vm: DuoViewModel) {
     val host = vm.controller.isHost()
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) {
-        ModeTopBar("Загадки") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Menu }
+        ModeTopBar("Загадки") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Home }
         PillsRow {
             Pill("Комната: ${r.key} (${r.duration}с)")
             Pill(GameData.levelLabels[r.level] ?: "Лёгкий")

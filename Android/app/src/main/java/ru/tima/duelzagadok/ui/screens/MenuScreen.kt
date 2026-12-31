@@ -116,7 +116,10 @@ fun MenuScreen(vm: DuoViewModel) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("DuoVersus", fontSize = 24.sp, fontWeight = FontWeight.Black, color = DuoColors.Text)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                GhostButton("←") { vm.screen.value = DuoScreen.Home }
+                Text("Выбор режима", fontSize = 22.sp, fontWeight = FontWeight.Black, color = DuoColors.Text)
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 GhostButton("Профиль") { vm.screen.value = DuoScreen.Profile }
                 GhostButton("Друзья") { vm.screen.value = DuoScreen.Friends }

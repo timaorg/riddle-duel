@@ -64,7 +64,7 @@ fun CheckersScreen(vm: DuoViewModel) {
     val myTurn = r.turn == mySide
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) {
-        ModeTopBar("Шашки") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Menu }
+        ModeTopBar("Шашки") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Home }
         PillsRow {
             Pill("Комната: ${r.key}")
             Pill("Сторона: ${if (mySide == "w") "Белые" else "Чёрные"}")

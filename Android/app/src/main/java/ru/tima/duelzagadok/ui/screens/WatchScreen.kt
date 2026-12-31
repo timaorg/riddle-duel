@@ -147,7 +147,7 @@ fun WatchScreen(vm: DuoViewModel) {
     }
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) {
-        ModeTopBar("Смотреть вместе") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Menu }
+        ModeTopBar("Смотреть вместе") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Home }
         PillsRow {
             Pill("Комната: ${r.key}")
             Pill("Вы: ${r.players.getOrNull(vm.controller.myRole.value)?.ifEmpty { null } ?: "Игрок"}")

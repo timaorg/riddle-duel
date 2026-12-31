@@ -1,0 +1,263 @@
+package ru.tima.duelzagadok.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.collectLatest
+import ru.tima.duelzagadok.core.FriendItem
+import ru.tima.duelzagadok.ui.DuoScreen
+import ru.tima.duelzagadok.ui.DuoViewModel
+
+private val panelColor = Color(0x80131026)
+private val panelBorder = Color(0x33FFFFFF)
+private val hubViolet = Color(0xFF9FB6FF)
+private val playOrangeTop = Color(0xFFFFB04A)
+private val playOrangeBottom = Color(0xFFFF6A1E)
+
+/**
+ * Главное меню (хаб): левый рейл разделов, профиль, панель друзей,
+ * танцующий питомец и кнопка «ИГРАТЬ» (ведёт к выбору режима).
+ */
+@Composable
+fun HomeHubScreen(vm: DuoViewModel) {
+    val user by vm.account.user.collectAsState()
+    val profile by vm.account.profile.collectAsState()
+    var friends by remember { mutableStateOf<List<FriendItem>>(emptyList()) }
+    var petIndex by remember { mutableStateOf(0) }
+
+    LaunchedEffect(user?.uid) {
+        if (user == null) { friends = emptyList(); return@LaunchedEffect }
+        vm.friends.friendsFlow().collectLatest { friends = it }
+    }
+
+    val nick = profile?.nick?.ifEmpty { null } ?: user?.displayName ?: vm.store.lastNick().ifEmpty { "Гость" }
+    val sub = profile?.username?.takeIf { it.isNotEmpty() }?.let { "@$it" }
+        ?: user?.email?.substringBefore("@") ?: "войдите в аккаунт"
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Row(modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp)) {
+            // ===== ЛЕВЫЙ РЕЙЛ =====
+            Column(
+                modifier = Modifier
+                    .width(88.dp)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(panelColor)
+                    .border(1.dp, panelBorder, RoundedCornerShape(20.dp))
+                    .padding(vertical = 8.dp, horizontal = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                RailItem(Icons.Filled.PlayArrow, "Играть", selected = true) {
+                    vm.screen.value = DuoScreen.Menu
+                }
+                RailItem(Icons.Filled.Person, "Профиль") { vm.screen.value = DuoScreen.Profile }
+                RailItem(Icons.Filled.People, "Друзья") { vm.screen.value = DuoScreen.Friends }
+                RailItem(Icons.Filled.Email, "Запросы") { vm.screen.value = DuoScreen.Requests }
+                RailItem(Icons.Filled.Groups, "Лобби") { vm.screen.value = DuoScreen.Menu }
+                RailItem(Icons.Outlined.ChatBubbleOutline, "Чат") { vm.screen.value = DuoScreen.Chat }
+                RailItem(Icons.Filled.Settings, "Настройка") { vm.screen.value = DuoScreen.Settings }
+            }
+            Spacer(Modifier.width(12.dp))
+
+            // ===== ПРОФИЛЬ + ДРУЗЬЯ =====
+            Column(modifier = Modifier.width(310.dp).fillMaxHeight()) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(66.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .border(1.5.dp, Color(0x66FFFFFF), RoundedCornerShape(999.dp))
+                    ) {
+                        AvatarView(profile?.photo ?: user?.photoUrl?.toString().orEmpty(), 66)
+                    }
+                    Column {
+                        Text(nick, color = Color.White, fontWeight = FontWeight.Black, fontSize = 24.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(sub, color = Color(0xFFCDD4F2), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(panelColor)
+                        .border(1.dp, panelBorder, RoundedCornerShape(18.dp))
+                        .padding(10.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Text("Друзья", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text("+${friends.size}", color = hubViolet, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        if (friends.isEmpty()) {
+                            item { Text("Друзей пока нет", color = Color(0xFFCDD4F2), fontSize = 12.sp) }
+                        }
+                        items(friends) { f ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                AvatarView(f.photo, 36)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(f.nick.ifEmpty { "Игрок" }, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(if (f.username.isNotEmpty()) "@${f.username}" else "в друзьях", color = Color(0xFFB9C0E0), fontSize = 11.sp, maxLines = 1)
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(Color(0x33FFFFFF))
+                                        .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(10.dp))
+                                        .clickable { vm.screen.value = DuoScreen.Friends }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Text("Пригл.", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0x33FFFFFF))
+                            .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(12.dp))
+                            .clickable { vm.screen.value = DuoScreen.Friends }
+                            .padding(vertical = 9.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("+ Найти друзей", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+
+            // ===== ЦЕНТР: ПИТОМЕЦ + КНОПКИ =====
+            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                val kinds = PetKind.entries
+                val kind = kinds[petIndex % kinds.size]
+                HubPet(
+                    kind = kind,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(bottom = 36.dp)
+                        .size(360.dp)
+                )
+
+                Column(
+                    modifier = Modifier.align(Alignment.BottomEnd),
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xAA14122A))
+                            .border(1.dp, Color(0x55FFFFFF), RoundedCornerShape(12.dp))
+                            .clickable { petIndex++ }
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        Text("🎲  ПОМЕНЯТЬ ПИТОМЦА", color = Color(0xFFE8ECFF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .width(230.dp)
+                            .height(56.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Brush.verticalGradient(listOf(playOrangeTop, playOrangeBottom)))
+                            .border(1.5.dp, Color(0x88FFD9A8), RoundedCornerShape(14.dp))
+                            .clickable { vm.screen.value = DuoScreen.Menu },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "ИГРАТЬ",
+                            color = Color.White,
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 1.sp
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RailItem(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    selected: Boolean = false,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (selected) Color(0x443B5BD6) else Color.Transparent)
+            .border(if (selected) 1.dp else 0.dp, if (selected) Color(0x669AA8FF) else Color.Transparent, RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (selected) Color(0xFFDDE3FF) else Color(0xFFB9BFD9),
+            modifier = Modifier.size(24.dp)
+        )
+        Text(
+            label,
+            color = if (selected) Color(0xFFE8ECFF) else Color(0xFFB9BFD9),
+            fontSize = 10.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            maxLines = 1
+        )
+    }
+}

@@ -88,7 +88,7 @@ fun WordsScreen(vm: DuoViewModel) {
             .verticalScroll(rememberScrollState())
             .padding(14.dp)
     ) {
-        ModeTopBar("Слова") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Menu }
+        ModeTopBar("Слова") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Home }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PillsRow(modifier = Modifier.weight(1f)) {
                 Pill("Комната: ${r.key}")
