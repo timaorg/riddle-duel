@@ -7,9 +7,16 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -19,7 +26,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.sin
 
 enum class PetKind(val title: String) {
@@ -30,9 +36,10 @@ enum class PetKind(val title: String) {
 }
 
 /**
- * Танцующий питомец: рисуется процедурно (Canvas), поэтому не зависит от ассетов.
- * Анимация: пружинящее покачивание в такт, поворот корпуса, «дирижирующие» лапы,
- * плавающие нотки и звёздочки.
+ * Танцующий питомец.
+ * Панда — ассет (res/drawable-nodpi/panda.png) с танцевальной анимацией:
+ * пружинящее покачивание вверх-вниз, лёгкий наклон корпуса, «дыхание» и
+ * плавающие нотки/звёздочки. Кот/Лис/Робот остаются процедурными.
  */
 @Composable
 fun HubPet(kind: PetKind, modifier: Modifier = Modifier) {
@@ -47,9 +54,54 @@ fun HubPet(kind: PetKind, modifier: Modifier = Modifier) {
         label = "beat"
     )
 
+    if (kind == PetKind.Panda) {
+        val bounce = (sin(beat * 2 * PI).toFloat() + 1f) / 2f     // 0..1 плавный прыжок
+        val sway = sin(beat * 2 * PI).toFloat()                    // -1..1 наклон
+
+        Box(modifier = modifier, contentAlignment = Alignment.Center) {
+            // Светящиеся нотки/звёзды вокруг танцующей панды
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val cx = size.width / 2f
+                val cy = size.height / 2f
+                val u = minOf(size.width, size.height) / 1000f
+                drawMusicNote(
+                    pos = Offset(cx - 320f * u + sin(beat * 2 * PI).toFloat() * 18f * u, cy - 120f * u - 70f * u * bounce),
+                    u = u, alpha = 0.85f, color = Color(0xFFFFD166)
+                )
+                drawMusicNote(
+                    pos = Offset(cx + 320f * u - sin(beat * 2 * PI).toFloat() * 18f * u, cy - 60f * u - 90f * u * bounce),
+                    u = u, alpha = 0.7f, color = Color(0xFFFF9AC4)
+                )
+                drawSparkle(pos = Offset(cx + 280f * u, cy - 250f * u - 30f * u * bounce), r = 16f * u, alpha = 0.9f)
+                drawSparkle(pos = Offset(cx - 290f * u, cy - 40f * u), r = 11f * u, alpha = 0.6f)
+                drawSparkle(pos = Offset(cx + 340f * u, cy + 60f * u), r = 9f * u, alpha = 0.5f)
+                // тень на полу под пандой
+                drawOval(
+                    color = Color(0x66000000),
+                    topLeft = Offset(cx - 210f * u, cy + 300f * u),
+                    size = Size(420f * u - 70f * u * bounce, 62f * u)
+                )
+            }
+            Image(
+                painter = painterResource(id = ru.tima.duelzagadok.R.drawable.panda),
+                contentDescription = "Панда",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxSize(0.86f)
+                    .graphicsLayer {
+                        translationY = 26f * (bounce - 0.5f) * 2f * 0.5f
+                        rotationZ = sway * 4.5f
+                        scaleX = 1f + 0.03f * sway
+                        scaleY = 1f - 0.02f * sway
+                    }
+            )
+        }
+        return
+    }
+
     val t = beat
-    val bounce = (sin(t * 2 * PI).toFloat() + 1f) / 2f          // 0..1 плавный прыжок
-    val sway = sin(t * 2 * PI).toFloat()                        // -1..1 покачивание
+    val bounce = (sin(t * 2 * PI).toFloat() + 1f) / 2f
+    val sway = sin(t * 2 * PI).toFloat()
     val armL = sin(t * 2 * PI + 0.6).toFloat()
     val armR = sin(t * 2 * PI + 2.2).toFloat()
     val tail = sin(t * 2 * PI + 1.1).toFloat()
@@ -59,14 +111,11 @@ fun HubPet(kind: PetKind, modifier: Modifier = Modifier) {
         val cy = size.height / 2f
         val u = minOf(size.width, size.height) / 1000f
 
-        // тень на полу, дышит вместе с прыжком
         drawOval(
             color = Color(0x55000000),
             topLeft = Offset(cx - 190f * u, cy + 320f * u),
             size = Size(380f * u - 60f * u * bounce, 60f * u)
         )
-
-        // ---- светящиеся нотки ----
         drawMusicNote(
             pos = Offset(cx - 250f * u + sin(t * 2 * PI).toFloat() * 18f * u, cy - 180f * u - 60f * u * bounce),
             u = u, alpha = 0.85f, color = Color(0xFFFFD166)
@@ -75,16 +124,9 @@ fun HubPet(kind: PetKind, modifier: Modifier = Modifier) {
             pos = Offset(cx + 250f * u - sin(t * 2 * PI).toFloat() * 18f * u, cy - 120f * u - 80f * u * bounce),
             u = u, alpha = 0.7f, color = Color(0xFFFF9AC4)
         )
-        drawSparkle(
-            pos = Offset(cx + 210f * u, cy - 260f * u - 30f * u * bounce),
-            r = 16f * u, alpha = 0.9f
-        )
-        drawSparkle(
-            pos = Offset(cx - 230f * u, cy - 40f * u), r = 11f * u, alpha = 0.6f
-        )
-        drawSparkle(
-            pos = Offset(cx + 300f * u, cy + 60f * u), r = 9f * u, alpha = 0.5f
-        )
+        drawSparkle(pos = Offset(cx + 210f * u, cy - 260f * u - 30f * u * bounce), r = 16f * u, alpha = 0.9f)
+        drawSparkle(pos = Offset(cx - 230f * u, cy - 40f * u), r = 11f * u, alpha = 0.6f)
+        drawSparkle(pos = Offset(cx + 300f * u, cy + 60f * u), r = 9f * u, alpha = 0.5f)
 
         val lift = -34f * u * bounce
         val pivotX = cx
@@ -92,7 +134,7 @@ fun HubPet(kind: PetKind, modifier: Modifier = Modifier) {
 
         rotate(degrees = sway * 4.5f, pivot = Offset(pivotX, pivotY)) {
             when (kind) {
-                PetKind.Panda -> drawPanda(cx, cy + lift, u, armL, armR, tail, bounce)
+                PetKind.Panda -> Unit
                 PetKind.Cat -> drawCat(cx, cy + lift, u, armL, armR, tail, bounce)
                 PetKind.Fox -> drawFox(cx, cy + lift, u, armL, armR, tail, bounce)
                 PetKind.Robot -> drawRobot(cx, cy + lift, u, armL, armR, bounce)
@@ -102,83 +144,6 @@ fun HubPet(kind: PetKind, modifier: Modifier = Modifier) {
 }
 
 // ===== Персонажи =====
-
-private fun DrawScope.drawPanda(cx: Float, cy: Float, u: Float, armL: Float, armR: Float, tail: Float, bounce: Float) {
-    val white = Color(0xFFF7F4EE)
-    val whiteShade = Color(0xFFDED8CE)
-    val black = Color(0xFF1B1A22)
-    val scarf = Color(0xFFFFB93B)
-    val scarfDark = Color(0xFFE09420)
-
-    // задние лапы
-    drawOval(black, Offset(cx - 120f * u, cy + 150f * u), Size(120f * u, 90f * u))
-    drawOval(black, Offset(cx + 10f * u, cy + 150f * u), Size(120f * u, 90f * u))
-
-    // тело
-    drawOval(white, Offset(cx - 130f * u, cy - 20f * u), Size(260f * u, 250f * u))
-    drawOval(whiteShade.copy(alpha = 0.45f), Offset(cx + 40f * u, cy + 40f * u), Size(90f * u, 170f * u))
-
-    // живот-блик
-    drawOval(Color(0x55FFFFFF), Offset(cx - 70f * u, cy + 30f * u), Size(120f * u, 120f * u))
-
-    // лапы-руки (дирижируют)
-    val lAngle = -38f + armL * 16f
-    rotate(degrees = lAngle, pivot = Offset(cx - 105f * u, cy + 10f * u)) {
-        drawOval(black, Offset(cx - 190f * u, cy - 60f * u), Size(110f * u, 70f * u))
-        drawCircle(white, 22f * u, Offset(cx - 195f * u, cy - 24f * u))
-    }
-    val rAngle = 38f - armR * 16f
-    rotate(degrees = rAngle, pivot = Offset(cx + 105f * u, cy + 10f * u)) {
-        drawOval(black, Offset(cx + 80f * u, cy - 60f * u), Size(110f * u, 70f * u))
-        drawCircle(white, 22f * u, Offset(cx + 195f * u, cy - 24f * u))
-    }
-
-    // шарф
-    drawRoundRect(
-        brush = Brush.horizontalGradient(listOf(scarf, scarfDark)),
-        topLeft = Offset(cx - 120f * u, cy + 40f * u),
-        size = Size(240f * u, 46f * u),
-        cornerRadius = androidx.compose.ui.geometry.CornerRadius(22f * u, 22f * u)
-    )
-    // хвостик шарфа
-    rotate(degrees = 18f + tail * 10f, pivot = Offset(cx + 60f * u, cy + 70f * u)) {
-        drawRoundRect(
-            color = scarf,
-            topLeft = Offset(cx + 40f * u, cy + 60f * u),
-            size = Size(60f * u, 80f * u),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(16f * u, 16f * u)
-        )
-    }
-
-    // голова
-    val headY = cy - 150f * u
-    drawCircle(black, 62f * u, Offset(cx - 150f * u, headY - 80f * u))
-    drawCircle(black, 62f * u, Offset(cx + 150f * u, headY - 80f * u))
-    drawCircle(black, 34f * u, Offset(cx - 150f * u, headY - 80f * u)) // глубина уха
-    drawCircle(black, 34f * u, Offset(cx + 150f * u, headY - 80f * u))
-    drawOval(white, Offset(cx - 180f * u, headY - 130f * u), Size(360f * u, 300f * u))
-
-    // глазницы
-    drawOval(black, Offset(cx - 130f * u, headY - 60f * u), Size(88f * u, 110f * u))
-    drawOval(black, Offset(cx + 42f * u, headY - 60f * u), Size(88f * u, 110f * u))
-    // глаза-блики
-    drawCircle(Color.White, 20f * u, Offset(cx - 88f * u, headY - 14f * u))
-    drawCircle(Color.White, 20f * u, Offset(cx + 86f * u, headY - 14f * u))
-    drawCircle(Color(0xFF1B1A22), 10f * u, Offset(cx - 84f * u, headY - 10f * u))
-    drawCircle(Color(0xFF1B1A22), 10f * u, Offset(cx + 90f * u, headY - 10f * u))
-
-    // нос и улыбка
-    drawOval(black, Offset(cx - 24f * u, headY + 34f * u), Size(48f * u, 32f * u))
-    val smile = Path().apply {
-        moveTo(cx - 46f * u, headY + 70f * u)
-        quadraticBezierTo(cx, headY + 120f * u, cx + 46f * u, headY + 70f * u)
-    }
-    drawPath(smile, black, style = Stroke(width = 9f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-
-    // румянец
-    drawOval(Color(0x55FF8AA8), Offset(cx - 150f * u, headY + 30f * u), Size(70f * u, 34f * u))
-    drawOval(Color(0x55FF8AA8), Offset(cx + 80f * u, headY + 30f * u), Size(70f * u, 34f * u))
-}
 
 private fun DrawScope.drawCat(cx: Float, cy: Float, u: Float, armL: Float, armR: Float, tail: Float, bounce: Float) {
     val fur = Color(0xFFF2B66D)
