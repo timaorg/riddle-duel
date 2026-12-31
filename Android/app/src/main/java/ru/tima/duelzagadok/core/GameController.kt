@@ -382,7 +382,7 @@ class GameController(
     }
 
     fun enterRiddleMode() {
-        val key = currentKey.ifEmpty { sharedKey }
+        val key = sharedKey.ifEmpty { currentKey }
         if (key.isEmpty()) return
         currentKey = key
         activeModeKeyRef = key
@@ -663,7 +663,10 @@ class GameController(
     }
 
     fun enterCheckersMode() {
-        val key = ensureModeId(Mode.Checkers)
+        // В веб-версии комната шашек использует общий ключ комнаты (currentKey),
+        // а не отдельный CHK-идентификатор — иначе веб-хост и нативный гость
+        // оказались бы в разных комнатах.
+        val key = currentKey.ifEmpty { sharedKey }.ifEmpty { ensureModeId(Mode.Checkers) }
         currentKey = key
         activeModeKeyRef = key
         var room = store.readCheckers(key)
@@ -832,7 +835,6 @@ class GameController(
 
     fun enterWordsMode() {
         val key = ensureModeId(Mode.Words)
-        currentKey = key
         activeModeKeyRef = key
         var room = store.readWords(key)
         if (room == null && isHost()) {
@@ -900,7 +902,6 @@ class GameController(
 
     fun enterTodMode() {
         val key = ensureModeId(Mode.TruthOrDare)
-        currentKey = key
         activeModeKeyRef = key
         var room = store.readTod(key)
         if (room == null && isHost()) {
@@ -1029,7 +1030,6 @@ class GameController(
 
     fun enterWatchMode() {
         val key = ensureModeId(Mode.Watch)
-        currentKey = key
         activeModeKeyRef = key
         var room = store.readWatch(key)
         if (room == null && isHost()) {
