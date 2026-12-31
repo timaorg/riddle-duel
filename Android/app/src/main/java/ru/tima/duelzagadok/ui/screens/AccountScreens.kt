@@ -198,7 +198,6 @@ fun ProfileScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        HubBackground()
         Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) {
         TopBar("Профиль", onBack = onBack)
         GlassCard(modifier = Modifier.fillMaxWidth()) {
@@ -313,7 +312,6 @@ fun SettingsScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        HubBackground()
         Column(modifier = Modifier.fillMaxSize().padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GhostButton("←") { onBack() }

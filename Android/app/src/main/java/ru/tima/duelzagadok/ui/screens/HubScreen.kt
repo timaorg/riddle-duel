@@ -89,7 +89,6 @@ fun HubScreen(vm: DuoViewModel) {
     val me = vm.controller.myNick.value
 
     Box(modifier = Modifier.fillMaxSize()) {
-        HubBackground()
         Row(modifier = Modifier.fillMaxSize().padding(12.dp)) {
             // ===== левый рейл =====
             Column(

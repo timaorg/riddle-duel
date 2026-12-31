@@ -73,7 +73,6 @@ fun FriendsScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        HubBackground()
         Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) {
         TopBar("Друзья", onBack = onBack)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -156,7 +155,6 @@ fun RequestsScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        HubBackground()
         Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) {
         TopBar("Запросы", onBack = onBack)
         GlassCard(modifier = Modifier.fillMaxWidth()) {
@@ -227,7 +225,6 @@ fun ChatScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        HubBackground()
         Column(modifier = Modifier.fillMaxSize().padding(14.dp)) {
         TopBar("Чат друзей", onBack = onBack, trailing = {
             if (friend != null) GhostButton("Сменить") { onPickFriend(null) }
