@@ -1,6 +1,10 @@
 package ru.tima.duelzagadok.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,12 +13,22 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,7 +41,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.collectLatest
@@ -49,6 +66,10 @@ import androidx.compose.foundation.layout.Box
 import ru.tima.duelzagadok.ui.SectionTitle
 import ru.tima.duelzagadok.ui.TopBar
 import ru.tima.duelzagadok.ui.theme.DuoColors
+import ru.tima.duelzagadok.ui.DuoGlassPanelStyle
+import ru.tima.duelzagadok.ui.DuoGlassStyle
+import ru.tima.duelzagadok.ui.duoGlass
+import ru.tima.duelzagadok.ui.DuoScreen
 
 @Composable
 fun FriendsScreen(
@@ -201,7 +222,8 @@ fun ChatScreen(
     friends: FriendsRepository,
     friend: FriendItem?,
     onBack: () -> Unit,
-    onPickFriend: (FriendItem?) -> Unit
+    onPickFriend: (FriendItem?) -> Unit,
+    onNavigate: (DuoScreen) -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     val user by account.user.collectAsState()
@@ -224,51 +246,142 @@ fun ChatScreen(
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1)
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize().padding(14.dp)) {
-        TopBar("Чат друзей", onBack = onBack, trailing = {
-            if (friend != null) GhostButton("Сменить") { onPickFriend(null) }
-        })
-        if (friend == null) {
-            Text("Выберите друга", color = DuoColors.Muted)
-            Spacer(Modifier.height(8.dp))
-            friendsList.forEach { f ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 3.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(DuoColors.Card)
-                        .padding(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    AvatarView(f.photo, 36)
-                    Text(f.nick.ifEmpty { "Игрок" }, color = DuoColors.Text, modifier = Modifier.weight(1f))
-                    AccentButton("Открыть") { onPickFriend(f) }
-                }
-            }
-        } else {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AvatarView(friend.photo, 32)
-                Text("Чат с ${friend.nick.ifEmpty { "другом" }}", color = DuoColors.Text, fontWeight = FontWeight.SemiBold)
+    Row(modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp)) {
+        // ===== ЛЕВЫЙ РЕЙЛ РАЗДЕЛОВ =====
+        Column(
+            modifier = Modifier
+                .width(88.dp)
+                .fillMaxHeight()
+                .duoGlass(RoundedCornerShape(20.dp), DuoGlassPanelStyle)
+                .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(20.dp))
+                .padding(vertical = 8.dp, horizontal = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            RailItem(Icons.Filled.PlayArrow, "Играть") { onNavigate(DuoScreen.Menu) }
+            RailItem(Icons.Filled.Person, "Профиль") { onNavigate(DuoScreen.Profile) }
+            RailItem(Icons.Filled.People, "Друзья") { onNavigate(DuoScreen.Friends) }
+            RailItem(Icons.Filled.Email, "Запросы") { onNavigate(DuoScreen.Requests) }
+            RailItem(Icons.Filled.Groups, "Лобби") { onNavigate(DuoScreen.Menu) }
+            RailItem(Icons.Outlined.ChatBubbleOutline, "Чат", selected = true) { }
+            RailItem(Icons.Filled.Settings, "Настройка") { onNavigate(DuoScreen.Settings) }
+        }
+        Spacer(Modifier.width(12.dp))
+
+        // ===== ЛЕВАЯ ПЛАШКА: СПИСОК ДРУЗЕЙ-ДИАЛОГОВ =====
+        Column(
+            modifier = Modifier
+                .width(260.dp)
+                .fillMaxHeight()
+                .duoGlass(RoundedCornerShape(18.dp), DuoGlassStyle)
+                .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(18.dp))
+                .padding(10.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text("Мои друзья", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Spacer(Modifier.weight(1f))
+                Text("+${friendsList.size}", color = Color(0xFF9FB6FF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
             }
             Spacer(Modifier.height(6.dp))
-            LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), state = listState) {
-                items(messages) { m ->
-                    ChatBubble(m.nick, m.text, mine = m.uid == user?.uid)
+            LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                if (friendsList.isEmpty()) {
+                    item { Text("Друзей пока нет", color = DuoColors.Muted, fontSize = 12.sp) }
                 }
-            }
-            ErrorText(error)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DuoTextField(input, { input = it }, "Сообщение...", Modifier.weight(1f), onImeAction = {
-                    sendChat(scope, friends, account, profile?.nick, friend.uid, input) { input = ""; error = it }
-                })
-                AccentButton("Отправить") {
-                    sendChat(scope, friends, account, profile?.nick, friend.uid, input) { input = ""; error = it }
+                items(friendsList) { f ->
+                    val active = friend?.uid == f.uid
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 3.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (active) Color(0x33FFFFFF) else Color.Transparent)
+                            .clickable { onPickFriend(f) }
+                            .padding(horizontal = 6.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AvatarView(f.photo, 34)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                f.nick.ifEmpty { "Игрок" },
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                if (f.username.isNotEmpty()) "@${f.username}" else "в друзьях",
+                                color = DuoColors.Muted,
+                                fontSize = 10.sp,
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
             }
         }
+        Spacer(Modifier.width(12.dp))
+
+        // ===== ПРАВАЯ ЧАСТЬ: ЧАТ ИЛИ ПУСТО ДО ВЫБОРА ДРУГА =====
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .duoGlass(RoundedCornerShape(18.dp), DuoGlassStyle)
+                .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(18.dp))
+        ) {
+            if (friend == null) {
+                Column(
+                    modifier = Modifier.align(Alignment.Center),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "Выберите диалог, чтобы\nначать переписку",
+                        color = Color(0xFFD6DBF5),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        "Нажмите на друга в панели слева — и здесь появится история сообщений.",
+                        color = DuoColors.Muted,
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 24.dp)
+                    )
+                }
+            } else {
+                Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AvatarView(friend.photo, 34)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(friend.nick.ifEmpty { "Игрок" }, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text(
+                                if (friend.username.isNotEmpty()) "@${friend.username}" else "в друзьях",
+                                color = DuoColors.Muted,
+                                fontSize = 11.sp
+                            )
+                        }
+                        GhostButton("Назад") { onPickFriend(null) }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), state = listState) {
+                        items(messages) { m ->
+                            ChatBubble(m.nick, m.text, mine = m.uid == user?.uid)
+                        }
+                    }
+                    ErrorText(error)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DuoTextField(input, { input = it }, "Написать сообщение...", Modifier.weight(1f), onImeAction = {
+                            sendChat(scope, friends, account, profile?.nick, friend.uid, input) { input = ""; error = it }
+                        })
+                        AccentButton("Отправить") {
+                            sendChat(scope, friends, account, profile?.nick, friend.uid, input) { input = ""; error = it }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -288,5 +401,42 @@ private fun sendChat(
         runCatching { friends.sendFriendChat(friendUid, nick ?: account.displayName(), text) }
             .onSuccess { onResult("") }
             .onFailure { onResult(it.message ?: "Не удалось отправить") }
+    }
+}
+
+@Composable
+private fun RailItem(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    selected: Boolean = false,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .duoGlass(RoundedCornerShape(14.dp), ru.tima.duelzagadok.ui.DuoGlassChipStyle)
+            .background(if (selected) Color(0x443B5BD6) else Color.Transparent)
+            .border(
+                if (selected) 1.dp else 0.dp,
+                if (selected) Color(0x669AA8FF) else Color.Transparent,
+                RoundedCornerShape(14.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(vertical = 7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (selected) Color(0xFFDDE3FF) else Color(0xFFB9BFD9),
+            modifier = Modifier.size(24.dp)
+        )
+        Text(
+            label,
+            color = if (selected) Color(0xFFE8ECFF) else Color(0xFFB9BFD9),
+            fontSize = 10.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            maxLines = 1
+        )
     }
 }

@@ -127,7 +127,8 @@ fun DuoVersusRoot() {
                             friends = vm.friends,
                             friend = chatFriend,
                             onBack = { vm.screen.value = DuoScreen.Home },
-                            onPickFriend = { chatFriend = it }
+                            onPickFriend = { chatFriend = it },
+                            onNavigate = { vm.screen.value = it }
                         )
                     }
                 }
