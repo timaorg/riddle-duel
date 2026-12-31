@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
@@ -103,6 +104,9 @@ fun WatchScreen(vm: DuoViewModel) {
                         ytReady = true
                         player.loadVideo(yt.id, 0f)
                     }
+                    override fun onCurrentSecond(player: YouTubePlayer, second: Float) {
+                        currentTime = second.toDouble()
+                    }
                 })
             }
         }
@@ -128,11 +132,8 @@ fun WatchScreen(vm: DuoViewModel) {
     LaunchedEffect(Unit) {
         while (true) {
             delay(1000)
-            val p = ytPlayer
-            currentTime = when {
-                ytReady && p != null -> runCatching { p.currentVideoTime.value.toDouble() }.getOrDefault(currentTime)
-                exo != null -> (exo?.currentPosition ?: 0) / 1000.0
-                else -> currentTime
+            if (exo != null) {
+                currentTime = (exo?.currentPosition ?: 0) / 1000.0
             }
         }
     }

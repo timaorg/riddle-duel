@@ -175,18 +175,18 @@ class FriendsRepository(private val context: Context) {
         val q = raw.trimStart('@')
         try {
             val byId = db.collection("publicProfiles").document(raw).get().await()
-            if (byId.exists()) return byId.data()?.plus("uid" to byId.id)
+            if (byId.exists()) return byId.data()?.let { it + ("uid" to byId.id) }
             val byUname = db.collection("publicProfiles")
                 .whereEqualTo("usernameLower", q.lowercase()).limit(1).get().await()
             if (!byUname.isEmpty) {
                 val d = byUname.documents.first()
-                return d.data()?.plus("uid" to d.id)
+                return d.data()?.let { it + ("uid" to d.id) }
             }
             val byNick = db.collection("publicProfiles")
                 .whereEqualTo("nickLower", q.lowercase()).limit(1).get().await()
             if (!byNick.isEmpty) {
                 val d = byNick.documents.first()
-                return d.data()?.plus("uid" to d.id)
+                return d.data()?.let { it + ("uid" to d.id) }
             }
         } catch (_: Exception) {}
         return null

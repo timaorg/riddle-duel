@@ -61,8 +61,8 @@ fun TodScreen(vm: DuoViewModel) {
         return
     }
     val angle by animateFloatAsState(targetValue = r.bottleAngle.toFloat(), animationSpec = tween(6000), label = "bottle")
-    val p0 = r.players.getOrElse(0) { "Игрок 1" }.ifEmpty { "Игрок 1" }
-    val p1 = r.players.getOrElse(1) { "Игрок 2" }.ifEmpty { "Игрок 2" }
+    val p0 = r.players.getOrNull(0)?.ifEmpty { "Игрок 1" } ?: "Игрок 1"
+    val p1 = r.players.getOrNull(1)?.ifEmpty { "Игрок 2" } ?: "Игрок 2"
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
