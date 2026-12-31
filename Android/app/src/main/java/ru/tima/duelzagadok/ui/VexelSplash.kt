@@ -28,14 +28,15 @@ import kotlinx.coroutines.delay
  * Заставка VeXeL на чёрном фоне.
  *
  * Сценарий (мс от старта):
- *  0–800    плавное появление белых V, X, L с белым свечением (outer glow);
- *  800–1400 X чуть увеличивается;
- * 1100–1600 края X начинают светиться;
- * 1500–2200 из четырёх углов X одновременно идут красные светящиеся линии
- *           к уровням V и L и останавливаются;
- * 2200–2900 медленно проявляются белые E между V–X и X–L → «VeXeL»;
- * 2900–3800 буквы наполняются белым, свечение утихает, остаётся фоновое
- *           осветление; 3900 — заставка завершается (или по тапу).
+ *   0–700   на чёрном плавно появляются белые V, X, L с белой световой обводкой;
+ *   700–1500 X плавно увеличивается и переходит с белого на красный,
+ *            у X появляются красные лучи;
+ *   900–2000 прямые горизонтальные лучи идут от X к V (влево) и к L (вправо),
+ *            останавливаются на их уровне;
+ *  2000–2500 лучи дошли — X «потух» и вернулся в белый, лучи гаснут;
+ *  1900–2700 после этого проявляются белые E (VeXeL);
+ *  2700–3600 буквы наполняются белым, свечение утихает, остаётся фоновое
+ *            осветление; все буквы имеют белую световую обводку (туман).
  */
 @Composable
 fun VexelSplash(onDone: () -> Unit) {
@@ -51,15 +52,17 @@ fun VexelSplash(onDone: () -> Unit) {
         onDone()
     }
 
-    val appear = smooth(clamp01(elapsed / 800f))
-    val xGrow = smooth(clamp01((elapsed - 800f) / 600f))
-    val xGlow = smooth(clamp01((elapsed - 1100f) / 500f))
-    val linesProgress = smooth(clamp01((elapsed - 1500f) / 700f))
-    val linesAlpha = smooth(clamp01((elapsed - 1500f) / 350f))
-    val eAppear = smooth(clamp01((elapsed - 2200f) / 700f))
-    val fill = smooth(clamp01((elapsed - 2900f) / 900f))
-    val glowLevel = 1f - 0.55f * fill
+    val appear = smooth(clamp01(elapsed / 700f))
+    val xGrow = smooth(clamp01((elapsed - 700f) / 800f))
+    val xRed = smooth(clamp01((elapsed - 700f) / 700f))
+    val rayGrow = smooth(clamp01((elapsed - 900f) / 1100f))
+    val rayAlpha = smooth(clamp01((elapsed - 900f) / 300f)) * (1f - smooth(clamp01((elapsed - 2100f) / 600f)))
+    // после того как лучи дошли — X гаснет обратно в белый
+    val xExtinguish = smooth(clamp01((elapsed - 1950f) / 500f))
+    val eAppear = smooth(clamp01((elapsed - 1900f) / 1000f))
+    val fill = smooth(clamp01((elapsed - 2700f) / 900f))
     val bgLight = fill
+    val glowLevel = 1f - 0.45f * fill
 
     Box(
         modifier = Modifier
@@ -78,56 +81,76 @@ fun VexelSplash(onDone: () -> Unit) {
             val cy = h / 2f
 
             fun vx(x: Float) = cx + (x - 500f) * unit
-            fun vy(y: Float) = cy + (y - 500f) * unit
 
-            val vPos = Offset(vx(170f), cy)
-            val e1Pos = Offset(vx(330f), cy)
+            val gap = 130f
+            val vPos = Offset(vx(500f - gap * 2.5f), cy)
+            val e1Pos = Offset(vx(500f - gap * 1.25f), cy)
             val xPos = Offset(vx(500f), cy)
-            val e2Pos = Offset(vx(670f), cy)
-            val lPos = Offset(vx(830f), cy)
+            val e2Pos = Offset(vx(500f + gap * 1.25f), cy)
+            val lPos = Offset(vx(500f + gap * 2.5f), cy)
 
-            val xScale = 1f + 0.12f * xGrow
-            // Белый → красный (фаза свечения), затем красный → белый (наполнение в финале).
-            val xRed = lerpColor(Color.White, Color(0xFFFF2B2B), xGlow)
-            val xColor = lerpColor(xRed, Color.White, fill * 0.85f)
+            val xScale = 1f + 0.16f * xGrow
+            val xColor = lerpColor(
+                lerpColor(Color.White, Color(0xFFFF2B2B), xRed),
+                Color.White,
+                xExtinguish
+            )
+            val xGlowStrength = (0.9f + (0.9f * xRed * (1f - xExtinguish) + 0.25f * xExtinguish)) * glowLevel
+            val fontSizePx = 205f * unit
 
-            /** Рисует букву: свечение (outer glow) + ядро, с центрированием по метрикам шрифта. */
+            /** Белая световая обводка (туман) вокруг буквы. */
+            fun drawGlowOutline(
+                text: String,
+                center: Offset,
+                scale: Float,
+                strength: Float,
+                outlineColor: Int = 0xFFFFFFFF.toInt()
+            ) {
+                if (strength <= 0.01f) return
+                drawIntoCanvas { canvas ->
+                    val native = canvas.nativeCanvas
+                    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = withAlpha(outlineColor, strength * 0.85f)
+                        textSize = fontSizePx * scale
+                        typeface = Typeface.DEFAULT_BOLD
+                        textAlign = Paint.Align.CENTER
+                        maskFilter = BlurMaskFilter(34f * unit * scale, BlurMaskFilter.Blur.OUTER)
+                    }
+                    val fm = Paint().apply {
+                        textSize = fontSizePx * scale
+                        typeface = Typeface.DEFAULT_BOLD
+                    }.fontMetrics
+                    native.drawText(text, center.x, center.y - (fm.ascent + fm.descent) / 2f, p)
+
+                    // второй, более тонкий слой тумана
+                    p.maskFilter = BlurMaskFilter(16f * unit * scale, BlurMaskFilter.Blur.NORMAL)
+                    p.color = withAlpha(outlineColor, strength * 0.35f)
+                    native.drawText(text, center.x, center.y - (fm.ascent + fm.descent) / 2f, p)
+                }
+            }
+
             fun drawLetter(
                 text: String,
                 center: Offset,
                 coreAlpha: Float,
-                glowAlpha: Float,
-                color: Color,
-                scale: Float = 1f
+                scale: Float = 1f,
+                color: Color = Color.White
             ) {
-                if (coreAlpha <= 0.001f && glowAlpha <= 0.001f) return
-                val sizePx = 205f * unit * scale
+                if (coreAlpha <= 0.001f) return
                 drawIntoCanvas { canvas ->
                     val native = canvas.nativeCanvas
                     val fm = Paint().apply {
-                        textSize = sizePx
+                        textSize = fontSizePx * scale
                         typeface = Typeface.DEFAULT_BOLD
                     }.fontMetrics
                     val baseline = center.y - (fm.ascent + fm.descent) / 2f
-                    val argb = color.toArgbInt()
-
-                    if (glowAlpha > 0.01f) {
-                        val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                            this.color = withAlpha(argb, coreAlpha * glowAlpha)
-                            textSize = sizePx
-                            typeface = Typeface.DEFAULT_BOLD
-                            textAlign = Paint.Align.CENTER
-                            maskFilter = BlurMaskFilter(30f * unit * scale, BlurMaskFilter.Blur.OUTER)
-                        }
-                        native.drawText(text, center.x, baseline, glow)
-                    }
-                    val core = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        this.color = withAlpha(argb, coreAlpha)
-                        textSize = sizePx
+                    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        this.color = color.toArgbInt(coreAlpha)
+                        textSize = fontSizePx * scale
                         typeface = Typeface.DEFAULT_BOLD
                         textAlign = Paint.Align.CENTER
                     }
-                    native.drawText(text, center.x, baseline, core)
+                    native.drawText(text, center.x, baseline, p)
                 }
             }
 
@@ -150,79 +173,91 @@ fun VexelSplash(onDone: () -> Unit) {
                 }
             }
 
-            // --- V, L: белые, с outer glow ---
-            drawLetter("V", vPos, appear, 0.95f * glowLevel, Color.White)
-            drawLetter("L", lPos, appear, 0.95f * glowLevel, Color.White)
+            // --- Световая обводка (туман) у всех букв ---
+            drawGlowOutline("V", vPos, 1f, appear * 0.9f * glowLevel)
+            drawGlowOutline("L", lPos, 1f, appear * 0.9f * glowLevel)
+            drawGlowOutline("X", xPos, xScale, appear * xGlowStrength)
+            val eLeftAlpha = smooth(clamp01(eAppear / 0.8f))
+            val eRightAlpha = smooth(clamp01((eAppear - 0.25f) / 0.75f))
+            drawGlowOutline("E", e1Pos, 1f, eLeftAlpha * 0.85f * glowLevel)
+            drawGlowOutline("E", e2Pos, 1f, eRightAlpha * 0.85f * glowLevel)
 
-            // --- X ---
-            val xGlowStrength = (0.95f + 1.2f * xGlow * (1f - 0.5f * fill)) * glowLevel
-            drawLetter("X", xPos, appear, xGlowStrength, xColor, xScale)
+            // --- Сами буквы ---
+            drawLetter("V", vPos, appear)
+            drawLetter("L", lPos, appear)
+            drawLetter("X", xPos, appear, xScale, xColor)
+            drawLetter("E", e1Pos, eLeftAlpha)
+            drawLetter("E", e2Pos, eRightAlpha)
 
-            // --- Четыре красные светящиеся линии из углов X ---
-            val linesVisible = linesAlpha * (1f - 0.55f * fill)
-            if (linesVisible > 0.001f) {
-                val halfW = 72f * unit * xScale
-                val halfH = 92f * unit * xScale
-                val corners = listOf(
-                    Offset(xPos.x - halfW, xPos.y - halfH) to Offset(vx(165f), vy(350f)),
-                    Offset(xPos.x + halfW, xPos.y - halfH) to Offset(vx(835f), vy(350f)),
-                    Offset(xPos.x - halfW, xPos.y + halfH) to Offset(vx(165f), vy(650f)),
-                    Offset(xPos.x + halfW, xPos.y + halfH) to Offset(vx(835f), vy(650f))
-                )
+            // --- Горизонтальные лучи от X к V и L ---
+            if (rayAlpha > 0.001f) {
+                val halfW = 70f * unit * xScale       // половина ширины X
+                val vEdge = gap * 1.25f * unit        // правый край V
+                val lEdge = gap * 1.25f * unit        // левый край L
+                val startLeft = xPos.x - halfW
+                val startRight = xPos.x + halfW
+                val endLeft = vPos.x + vEdge
+                val endRight = lPos.x - lEdge
+
                 drawIntoCanvas { canvas ->
                     val native = canvas.nativeCanvas
                     val halo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = android.graphics.Color.argb((linesVisible * 220f).toInt().coerceIn(0, 255), 255, 45, 45)
-                        strokeWidth = 10f * unit
+                        color = android.graphics.Color.argb((rayAlpha * 230f).toInt().coerceIn(0, 255), 255, 50, 50)
+                        strokeWidth = 16f * unit
                         strokeCap = Paint.Cap.ROUND
-                        maskFilter = BlurMaskFilter(18f * unit, BlurMaskFilter.Blur.NORMAL)
+                        maskFilter = BlurMaskFilter(22f * unit, BlurMaskFilter.Blur.NORMAL)
                     }
                     val core = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = android.graphics.Color.argb((linesVisible * 255f).toInt().coerceIn(0, 255), 255, 130, 130)
-                        strokeWidth = 3.5f * unit
+                        color = android.graphics.Color.argb((rayAlpha * 255f).toInt().coerceIn(0, 255), 255, 150, 150)
+                        strokeWidth = 4f * unit
                         strokeCap = Paint.Cap.ROUND
                     }
-                    for ((from, to) in corners) {
-                        val ex = from.x + (to.x - from.x) * linesProgress
-                        val ey = from.y + (to.y - from.y) * linesProgress
-                        native.drawLine(from.x, from.y, ex, ey, halo)
-                        native.drawLine(from.x, from.y, ex, ey, core)
+                    val leftNow = startLeft + (endLeft - startLeft) * rayGrow
+                    val rightNow = startRight + (endRight - startRight) * rayGrow
+                    // левый луч
+                    native.drawLine(startLeft, cy, leftNow, cy, halo)
+                    native.drawLine(startLeft, cy, leftNow, cy, core)
+                    // правый луч
+                    native.drawLine(startRight, cy, rightNow, cy, halo)
+                    native.drawLine(startRight, cy, rightNow, cy, core)
+                    // мягкое пятно у кончиков лучей
+                    val tip = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = android.graphics.Color.argb((rayAlpha * 200f).toInt().coerceIn(0, 255), 255, 90, 90)
+                        maskFilter = BlurMaskFilter(26f * unit, BlurMaskFilter.Blur.NORMAL)
                     }
+                    native.drawCircle(leftNow, cy, 9f * unit, tip)
+                    native.drawCircle(rightNow, cy, 9f * unit, tip)
                 }
             }
 
-            // --- E между V–X и X–L: медленно, белые ---
-            if (eAppear > 0.001f) {
-                val leftAlpha = smooth(clamp01(eAppear / 0.85f))
-                val rightAlpha = smooth(clamp01((eAppear - 0.2f) / 0.8f))
-                drawLetter("E", e1Pos, leftAlpha, 0.8f * glowLevel, Color.White)
-                drawLetter("E", e2Pos, rightAlpha, 0.8f * glowLevel, Color.White)
-            }
-
-            // --- Финальное наполнение белым: лёгкое белое свечение поверх букв ---
+            // --- Финальное белое наполнение ---
             if (fill > 0.001f) {
-                val count = 6
+                val count = 5
                 for (i in 1..count) {
                     val layer = i / count.toFloat()
                     drawIntoCanvas { canvas ->
                         val native = canvas.nativeCanvas
                         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                             color = android.graphics.Color.argb(
-                                (28 * fill * (1f - layer * 0.6f)).toInt().coerceIn(0, 255),
+                                (30 * fill * (1f - layer * 0.6f)).toInt().coerceIn(0, 255),
                                 255, 255, 255
                             )
-                            textSize = 205f * unit
+                            textSize = fontSizePx
                             typeface = Typeface.DEFAULT_BOLD
                             textAlign = Paint.Align.CENTER
-                            maskFilter = BlurMaskFilter((12f + 8f * layer) * unit, BlurMaskFilter.Blur.NORMAL)
+                            maskFilter = BlurMaskFilter((12f + 9f * layer) * unit, BlurMaskFilter.Blur.NORMAL)
                         }
-                        val fm = Paint().apply { textSize = 205f * unit; typeface = Typeface.DEFAULT_BOLD }.fontMetrics
-                        val baselineOffset = -(fm.ascent + fm.descent) / 2f
-                        native.drawText("V", vPos.x, vPos.y + baselineOffset, p)
-                        native.drawText("X", xPos.x, xPos.y + baselineOffset, p)
-                        native.drawText("L", lPos.x, lPos.y + baselineOffset, p)
-                        native.drawText("E", e1Pos.x, e1Pos.y + baselineOffset, p)
-                        native.drawText("E", e2Pos.x, e2Pos.y + baselineOffset, p)
+                        val fm = Paint().apply {
+                            textSize = fontSizePx
+                            typeface = Typeface.DEFAULT_BOLD
+                        }.fontMetrics
+                        val offset = -(fm.ascent + fm.descent) / 2f
+                        listOf(
+                            "V" to vPos, "X" to xPos, "L" to lPos,
+                            "E" to e1Pos, "E" to e2Pos
+                        ).forEach { (t, pos) ->
+                            native.drawText(t, pos.x, pos.y + offset, p)
+                        }
                     }
                 }
             }
@@ -230,22 +265,24 @@ fun VexelSplash(onDone: () -> Unit) {
     }
 }
 
-private const val TOTAL_MS = 3900L
+private const val TOTAL_MS = 3700L
 
 private fun clamp01(v: Float): Float = v.coerceIn(0f, 1f)
 
 private fun smooth(t: Float): Float = t * t * (3f - 2f * t)
 
-private fun Color.toArgbInt(): Int =
+private fun Color.toArgbInt(alphaMul: Float = 1f): Int =
     android.graphics.Color.argb(
-        (alpha * 255f).toInt().coerceIn(0, 255),
+        (alpha * alphaMul * 255f).toInt().coerceIn(0, 255),
         (red * 255f).toInt().coerceIn(0, 255),
         (green * 255f).toInt().coerceIn(0, 255),
         (blue * 255f).toInt().coerceIn(0, 255)
     )
 
 private fun withAlpha(argb: Int, alpha: Float): Int =
-    (argb and 0x00FFFFFF) or (android.graphics.Color.argb((alpha * 255f).toInt().coerceIn(0, 255), 0, 0, 0) and 0xFF000000.toInt())
+    (argb and 0x00FFFFFF) or (android.graphics.Color.argb(
+        (alpha * 255f).toInt().coerceIn(0, 255), 0, 0, 0
+    ) and 0xFF000000.toInt())
 
 private fun lerpColor(a: Color, b: Color, t: Float): Color {
     val k = clamp01(t)

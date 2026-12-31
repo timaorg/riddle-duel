@@ -40,6 +40,26 @@ class RoomAccountRepository(private val context: Context) {
         } catch (_: Exception) {}
     }
 
+    /** Удаляет комнату из сохранённых в аккаунте (чтобы выход не восстановился). */
+    suspend fun deleteRoom(key: String) {
+        val u = uid()
+        if (u.isEmpty() || key.isEmpty()) return
+        try {
+            val doc = db.collection("roomStates").document(u)
+            val snap = doc.get().await()
+            val rooms = (snap.data?.get("sharedRooms") as? Map<*, *>)?.toMutableMap() ?: return
+            rooms.remove(key)
+            if (rooms.isEmpty()) {
+                doc.delete().await()
+            } else {
+                doc.set(
+                    mapOf("sharedRooms" to rooms, "updatedAt" to System.currentTimeMillis()),
+                    com.google.firebase.firestore.SetOptions.merge()
+                ).await()
+            }
+        } catch (_: Exception) {}
+    }
+
     /** Возвращает самую свежую сохранённую комнату или null. */
     suspend fun restoreSharedRoom(): SharedRoom? {
         val u = uid()

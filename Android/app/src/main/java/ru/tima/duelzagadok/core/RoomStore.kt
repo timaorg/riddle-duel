@@ -57,6 +57,7 @@ class RoomStore(context: Context) {
         fun watchKey(key: String) = "mode:watch:v1:room:$key"
         const val SESSION_ROOM = "duel_session_room"
         const val LAST_NICK = "duel_last_nick"
+        const val BANNED_ROOMS = "duel_banned_rooms"
     }
 
     fun saveSession(key: String, role: Int, nick: String) {
@@ -72,6 +73,44 @@ class RoomStore(context: Context) {
     }
 
     fun clearSession() { remove(SESSION_ROOM) }
+
+    /** Удаляет все локальные данные комнаты и её режимов (при выходе). */
+    fun clearAllRoomData(shared: SharedRoom?, sharedKey: String) {
+        val keys = mutableSetOf<String>()
+        if (sharedKey.isNotEmpty()) keys.add(sharedKey)
+        if (shared != null) {
+            if (shared.key.isNotEmpty()) keys.add(shared.key)
+            shared.modeRoomIds.values.forEach { if (it.isNotEmpty()) keys.add(it) }
+        }
+        for (k in keys) {
+            remove(sharedKey(k))
+            remove(riddleKey(k))
+            remove(checkersKey(k))
+            remove(wordsKey(k))
+            remove(todKey(k))
+            remove(watchKey(k))
+        }
+        clearSession()
+    }
+
+    /** Запрет восстановления комнаты после явного выхода. */
+    fun banRoom(key: String) {
+        if (key.isEmpty()) return
+        val set = bannedRooms().toMutableSet()
+        set.add(key.uppercase())
+        prefs.edit().putString(BANNED_ROOMS, set.joinToString(",")).apply()
+    }
+
+    fun unbanRoom(key: String) {
+        val set = bannedRooms().toMutableSet()
+        set.remove(key.uppercase())
+        prefs.edit().putString(BANNED_ROOMS, set.joinToString(",")).apply()
+    }
+
+    fun isRoomBanned(key: String): Boolean = bannedRooms().contains(key.uppercase())
+
+    private fun bannedRooms(): Set<String> =
+        prefs.getString(BANNED_ROOMS, "").orEmpty().split(",").filter { it.isNotBlank() }.toSet()
 
     fun lastNick(): String = prefs.getString(LAST_NICK, "").orEmpty()
     fun saveLastNick(nick: String) { prefs.edit().putString(LAST_NICK, nick).apply() }

@@ -175,6 +175,7 @@ class GameController(
             currentKey = key
             startTicker()
         }
+        store.unbanRoom(key)
         connectSocket(key, 0)
         store.saveSession(key, 0, myNick.value)
         emitEvent("roomCreated:$key")
@@ -198,6 +199,7 @@ class GameController(
         myRole.value = 1
         wsError.value = ""
         hostSeen = false
+        store.unbanRoom(clean)
         connectSocket(clean, 1)
         store.saveSession(clean, 1, myNick.value)
         hostSignalJob?.cancel()
@@ -214,30 +216,55 @@ class GameController(
         socket.connect(key, role, myNick.value)
     }
 
-    fun leaveRoom() {
+    /**
+     * Полный обрыв сессии: отключает сокет, удаляет комнату из локального
+     * хранилища и из аккаунта (roomStates), сбрасывает все режимы.
+     * После выхода комната не восстанавливается.
+     */
+    fun endSession() {
         hostSignalJob?.cancel()
-        hostSeen = true
-        val k = sharedKey
-        if (k.isNotEmpty()) {
-            val s = shared.value
-            if (s != null) {
-                val p = s.players.toMutableList()
-                p[if (myRole.value == 1) 1 else 0] = null
-                saveShared(s.copy(players = p))
-            }
+        hostSignalJob = null
+        saveRoomJob?.cancel()
+        saveRoomJob = null
+        stopTicker()
+        overlay.value = null
+        checkersSelected.value = null
+        checkersTargets.value = emptyList()
+
+        val key = sharedKey.ifEmpty { currentKey }
+        val s = shared.value
+        if (s != null) {
+            val p = s.players.toMutableList()
+            while (p.size < 2) p.add(null)
+            p[if (myRole.value == 1) 1 else 0] = null
+            val updated = s.copy(players = p)
+            shared.value = updated
+            store.saveShared(updated)
+            if (isHost()) socket.sendState("menu", mapOf("room" to sharedToJson(updated)))
         }
         socket.disconnect()
-        store.clearSession()
+        store.clearAllRoomData(s, key)
         sharedKey = ""
         currentKey = ""
         shared.value = null
-        stopTicker()
         riddle.value = null
         checkers.value = null
         words.value = null
         tod.value = null
         watch.value = null
         connected.value = false
+        wsError.value = ""
+        selectedMenuMode = Mode.Riddle
+        lastLaunchedModeSeq = 0
+        lastRiddleResultSeen = 0
+        if (key.isNotEmpty()) {
+            store.banRoom(key)
+            scope.launch { roomAccount.deleteRoom(key) }
+        }
+    }
+
+    fun leaveRoom() {
+        endSession()
     }
 
     /** Приглашение друга: подключаемся гостем к комнате хоста. */
@@ -1360,8 +1387,7 @@ class GameController(
                 "riddleRematch" -> riddleRematch()
                 "selectMode" -> selectMode(Mode.entries.firstOrNull { it.id == data.str("mode") } ?: Mode.Riddle)
                 "leaveToMenu" -> {
-                    pauseActiveGame()
-                    socket.sendNav("screenMenu")
+                    endSession()
                     emitEvent("screenMenu")
                 }
                 "chkMove" -> {
@@ -1426,13 +1452,8 @@ class GameController(
     fun dismissOverlay() { overlay.value = null }
 
     fun leaveToMenu() {
-        pauseActiveGame()
-        if (isHost()) {
-            socket.sendNav("screenMenu")
-            emitEvent("screenMenu")
-        } else {
-            socket.sendIntent("leaveToMenu")
-        }
+        endSession()
+        emitEvent("screenMenu")
     }
 
     fun cleanup() {

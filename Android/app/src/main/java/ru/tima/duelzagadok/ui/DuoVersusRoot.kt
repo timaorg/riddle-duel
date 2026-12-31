@@ -25,7 +25,7 @@ import ru.tima.duelzagadok.ui.screens.AuthScreen
 import ru.tima.duelzagadok.ui.screens.ChatScreen
 import ru.tima.duelzagadok.ui.screens.CheckersScreen
 import ru.tima.duelzagadok.ui.screens.FriendsScreen
-import ru.tima.duelzagadok.ui.screens.MenuScreen
+import ru.tima.duelzagadok.ui.screens.HubScreen
 import ru.tima.duelzagadok.ui.screens.ProfileScreen
 import ru.tima.duelzagadok.ui.screens.RequestsScreen
 import ru.tima.duelzagadok.ui.screens.RiddleScreen
@@ -70,7 +70,7 @@ fun DuoVersusRoot() {
                 vm.screen.value = DuoScreen.Menu
             })
         } else {
-            LiquidBackground()
+            HubBackground()
             Box(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
                 AnimatedContent(
                     targetState = screen,
@@ -78,7 +78,7 @@ fun DuoVersusRoot() {
                     label = "screen"
                 ) { target ->
                     when (target) {
-                        DuoScreen.Home, DuoScreen.Menu -> MenuScreen(vm)
+                        DuoScreen.Home, DuoScreen.Menu -> HubScreen(vm)
                         DuoScreen.Game -> RiddleScreen(vm)
                         DuoScreen.Words -> WordsScreen(vm)
                         DuoScreen.Checkers -> CheckersScreen(vm)

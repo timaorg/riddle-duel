@@ -22,7 +22,7 @@ class DuoViewModel(app: Application) : AndroidViewModel(app) {
     init {
         // восстанавливаем сессию комнаты
         val session = store.session()
-        if (session != null && session.first.isNotEmpty()) {
+        if (session != null && session.first.isNotEmpty() && !store.isRoomBanned(session.first)) {
             controller.restoreSession(session.first, session.second, session.third)
         }
         viewModelScope.launch {
@@ -52,7 +52,7 @@ class DuoViewModel(app: Application) : AndroidViewModel(app) {
                     // Восстановление последней комнаты из аккаунта, если локальной нет.
                     if (controller.sharedKey.isEmpty()) {
                         val restored = controller.roomAccount.restoreSharedRoom()
-                        if (restored != null && restored.key.isNotEmpty()) {
+                        if (restored != null && restored.key.isNotEmpty() && !store.isRoomBanned(restored.key)) {
                             controller.restoreSession(restored.key, 0, nick.ifEmpty { "Игрок" })
                         }
                     }
