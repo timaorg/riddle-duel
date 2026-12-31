@@ -39,6 +39,7 @@ import ru.tima.duelzagadok.ui.AccentButton
 import ru.tima.duelzagadok.ui.ChatBubble
 import ru.tima.duelzagadok.ui.DuoScreen
 import ru.tima.duelzagadok.ui.PillsRow
+import ru.tima.duelzagadok.ui.ModeScreen
 import ru.tima.duelzagadok.ui.ModeTopBar
 import ru.tima.duelzagadok.ui.DuoTextField
 import ru.tima.duelzagadok.ui.DuoViewModel
@@ -68,28 +69,34 @@ fun TodScreen(vm: DuoViewModel) {
     val p0 = r.players.getOrNull(0)?.ifEmpty { "Игрок 1" } ?: "Игрок 1"
     val p1 = r.players.getOrNull(1)?.ifEmpty { "Игрок 2" } ?: "Игрок 2"
 
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) {
-        ModeTopBar("Правда или действие") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Home }
-        PillsRow {
-            Pill("Комната: ${r.key}")
-            Pill("Вы: ${if (myRole == 0) p0 else p1}")
-            Pill(
-                when (r.phase) {
-                    "spinning" -> "Крутится..."
-                    "choosing" -> "Выбор"
-                    "proposing" -> "Предложение"
-                    "active" -> if (r.choice == "truth") "Правда" else "Действие"
-                    else -> "Ожидание"
+    ModeScreen(
+        widthFraction = 0.5f, maxWidth = 700.dp, horizontalPadding = 12.dp, verticalPadding = 6.dp,
+        header = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                ModeTopBar("Правда или действие") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Home }
+                PillsRow {
+                    Pill("Комната: ${r.key}")
+                    Pill("Вы: ${if (myRole == 0) p0 else p1}")
+                    Pill(
+                        when (r.phase) {
+                            "spinning" -> "Крутится..."
+                            "choosing" -> "Выбор"
+                            "proposing" -> "Предложение"
+                            "active" -> if (r.choice == "truth") "Правда" else "Действие"
+                            else -> "Ожидание"
+                        }
+                    )
                 }
-            )
+            }
         }
+    ) { _, _ ->
         Spacer(Modifier.height(8.dp))
         Box(
-            modifier = Modifier.fillMaxWidth().height(260.dp),
+            modifier = Modifier.fillMaxWidth().height(230.dp),
             contentAlignment = Alignment.Center
         ) {
             Box(
-                modifier = Modifier.size(240.dp)
+                modifier = Modifier.size(210.dp)
                     .duoGlass(CircleShape, DuoGlassPanelStyle)
                     .border(1.dp, DuoColors.Border, CircleShape)
             ) {

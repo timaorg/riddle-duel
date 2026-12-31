@@ -36,6 +36,7 @@ import ru.tima.duelzagadok.ui.BadButton
 import ru.tima.duelzagadok.ui.ChatBubble
 import ru.tima.duelzagadok.ui.DuoScreen
 import ru.tima.duelzagadok.ui.PillsRow
+import ru.tima.duelzagadok.ui.ModeScreen
 import ru.tima.duelzagadok.ui.ModeTopBar
 import ru.tima.duelzagadok.ui.DuoTextField
 import ru.tima.duelzagadok.ui.DuoViewModel
@@ -89,12 +90,19 @@ fun RiddleScreen(vm: DuoViewModel) {
     val ansLocked = r.lockedUntil != 0L && System.currentTimeMillis() < r.lockedUntil
     val host = vm.controller.isHost()
 
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) {
-        ModeTopBar("Загадки") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Home }
-        PillsRow {
-            Pill("Комната: ${r.key} (${r.duration}с)")
-            Pill(GameData.levelLabels[r.level] ?: "Лёгкий")
-        }
+    Box(modifier = Modifier.fillMaxSize()) {
+      ModeScreen(
+          widthFraction = 0.42f, maxWidth = 620.dp, horizontalPadding = 12.dp, verticalPadding = 6.dp,
+          header = {
+              Column(modifier = Modifier.fillMaxWidth()) {
+                  ModeTopBar("Загадки") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Home }
+                  PillsRow {
+                      Pill("Комната: ${r.key} (${r.duration}с)")
+                      Pill(GameData.levelLabels[r.level] ?: "Лёгкий")
+                  }
+              }
+          }
+      ) { _, _ ->
         Spacer(Modifier.height(8.dp))
         ScoreBoard(
             (r.players.getOrNull(0) ?: "Владелец") + " 👑",
@@ -118,10 +126,10 @@ fun RiddleScreen(vm: DuoViewModel) {
                         r.lockedUntil != 0L && System.currentTimeMillis() < r.lockedUntil -> "✓"
                         else -> remaining.toString()
                     },
-                    fontSize = 40.sp, fontWeight = FontWeight.Black, color = DuoColors.Accent,
+                    fontSize = 30.sp, fontWeight = FontWeight.Black, color = DuoColors.Accent,
                     modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center
                 )
-                Text(r.current.q, color = DuoColors.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text(r.current.q, color = DuoColors.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     "Пиши ответ в чате «2. Ответ на загадку» — даётся 3 попытки, проверка идёт автоматически.",
                     color = DuoColors.Muted, fontSize = 12.sp
@@ -196,7 +204,7 @@ fun RiddleScreen(vm: DuoViewModel) {
             }
         }
         Spacer(Modifier.height(16.dp))
-    }
+      }
 
     overlay?.let { ov ->
         Box(
@@ -217,5 +225,6 @@ fun RiddleScreen(vm: DuoViewModel) {
                 }
             }
         }
+    }
     }
 }

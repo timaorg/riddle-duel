@@ -33,6 +33,7 @@ import ru.tima.duelzagadok.ui.AccentButton
 import ru.tima.duelzagadok.ui.ChatBubble
 import ru.tima.duelzagadok.ui.DuoScreen
 import ru.tima.duelzagadok.ui.PillsRow
+import ru.tima.duelzagadok.ui.ModeScreen
 import ru.tima.duelzagadok.ui.ModeTopBar
 import ru.tima.duelzagadok.ui.DuoTextField
 import ru.tima.duelzagadok.ui.DuoViewModel
@@ -81,21 +82,22 @@ fun WordsScreen(vm: DuoViewModel) {
     val myTurn = r.turn == myRole
     val reqLetter = WordsLogic.getRequiredLetter(r.usedWords)
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(if (flash) Color(0x22FF3B30) else Color.Transparent)
-            .verticalScroll(rememberScrollState())
-            .padding(14.dp)
-    ) {
-        ModeTopBar("Слова") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Home }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PillsRow(modifier = Modifier.weight(1f)) {
-                Pill("Комната: ${r.key}")
-                Pill("Всё: города, машины, имена, названия, страны")
-            }
-            GhostButton("Рестарт") { vm.controller.resetWords() }
-        }
+    Box(modifier = Modifier.fillMaxSize().background(if (flash) Color(0x22FF3B30) else Color.Transparent)) {
+      ModeScreen(
+          widthFraction = 0.42f, maxWidth = 620.dp, horizontalPadding = 12.dp, verticalPadding = 6.dp,
+          header = {
+              Column(modifier = androidx.compose.ui.Modifier.fillMaxWidth()) {
+                  ModeTopBar("Слова") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Home }
+                  Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                      PillsRow(modifier = Modifier.weight(1f)) {
+                          Pill("Комната: ${r.key}")
+                          Pill("Всё: города, машины, имена, названия, страны")
+                      }
+                      GhostButton("Рестарт") { vm.controller.resetWords() }
+                  }
+              }
+          }
+      ) { _, _ ->
         Spacer(Modifier.height(8.dp))
         ScoreBoard(
             (r.players.getOrNull(0) ?: "Игрок 1") + " (1)",
@@ -138,5 +140,6 @@ fun WordsScreen(vm: DuoViewModel) {
             }
         }
         Spacer(Modifier.height(16.dp))
+      }
     }
 }

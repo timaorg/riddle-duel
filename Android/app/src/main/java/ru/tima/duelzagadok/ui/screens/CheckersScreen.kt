@@ -37,6 +37,7 @@ import ru.tima.duelzagadok.ui.AccentButton
 import ru.tima.duelzagadok.ui.ChatBubble
 import ru.tima.duelzagadok.ui.DuoScreen
 import ru.tima.duelzagadok.ui.PillsRow
+import ru.tima.duelzagadok.ui.ModeScreen
 import ru.tima.duelzagadok.ui.ModeTopBar
 import ru.tima.duelzagadok.ui.DuoTextField
 import ru.tima.duelzagadok.ui.DuoViewModel
@@ -63,24 +64,31 @@ fun CheckersScreen(vm: DuoViewModel) {
     val flip = mySide == "b"
     val myTurn = r.turn == mySide
 
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) {
-        ModeTopBar("Шашки") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Home }
-        PillsRow {
-            Pill("Комната: ${r.key}")
-            Pill("Сторона: ${if (mySide == "w") "Белые" else "Чёрные"}")
-            Pill(if (r.finished) "Финал" else "Ход: ${if (r.turn == "w") "Белые" else "Чёрные"}")
+    ModeScreen(
+        widthFraction = 0.38f, maxWidth = 620.dp, horizontalPadding = 12.dp, verticalPadding = 6.dp,
+        header = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                ModeTopBar("Шашки") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Home }
+                PillsRow {
+                    Pill("Комната: ${r.key}")
+                    Pill("Сторона: ${if (mySide == "w") "Белые" else "Чёрные"}")
+                    Pill(if (r.finished) "Финал" else "Ход: ${if (r.turn == "w") "Белые" else "Чёрные"}")
+                }
+            }
         }
-        Spacer(Modifier.height(8.dp))
+    ) { colW, screenH ->
+        Spacer(Modifier.height(4.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Сбито белых: ${r.capturedWhite}", color = DuoColors.Muted, fontSize = 12.sp)
             Spacer(Modifier.weight(1f))
             Text("Сбито чёрных: ${r.capturedBlack}", color = DuoColors.Muted, fontSize = 12.sp)
         }
         Spacer(Modifier.height(6.dp))
+        val boardSide = minOf(colW, screenH * 0.50f)
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
+                .align(Alignment.CenterHorizontally)
+                .size(boardSide)
                 .clip(RoundedCornerShape(12.dp))
                 .background(Color(0xFF101827))
         ) {
@@ -178,7 +186,6 @@ fun CheckersScreen(vm: DuoViewModel) {
                 }
             }
         }
-        Spacer(Modifier.height(16.dp))
     }
 }
 
