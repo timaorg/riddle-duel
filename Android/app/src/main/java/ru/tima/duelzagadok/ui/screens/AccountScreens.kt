@@ -408,3 +408,26 @@ fun SettingsScreen(
         }
     }
 }
+
+private fun avatarDataUrl(ctx: android.content.Context, uri: android.net.Uri): String? {
+    val input = ctx.contentResolver.openInputStream(uri) ?: return null
+    val bmp = BitmapFactory.decodeStream(input) ?: return null
+    input.close()
+    val size = 128
+    val scaled = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(scaled)
+    canvas.drawColor(android.graphics.Color.rgb(18, 16, 28))
+    val scale = maxOf(size.toFloat() / bmp.width, size.toFloat() / bmp.height)
+    val w = bmp.width * scale
+    val h = bmp.height * scale
+    val left = (size - w) / 2f
+    val top = (size - h) / 2f
+    canvas.drawBitmap(bmp, null, android.graphics.RectF(left, top, left + w, top + h), android.graphics.Paint().apply { isFilterBitmap = true })
+    val out = ByteArrayOutputStream()
+    scaled.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, out)
+    val b64 = JBase64.getEncoder().encodeToString(out.toByteArray())
+    return "data:image/jpeg;base64,$b64"
+}
+
+private suspend fun withContextIO(block: () -> String?): String? =
+    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { block() }
