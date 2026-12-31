@@ -50,6 +50,8 @@ class GameController(
 ) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val socket = RoomSocket(scope)
+    val roomAccount = RoomAccountRepository(context)
+    private var saveRoomJob: Job? = null
 
     val myNick = MutableStateFlow(store.lastNick().ifEmpty { "" })
     val myRole = MutableStateFlow(0)
@@ -117,11 +119,22 @@ class GameController(
         store.saveLastNick(nick)
     }
 
+    private var roleRetries = 0
+    private var hostSeen = true
+    private var hostSignalJob: Job? = null
     private var actingRole: Int? = null
     private fun actorRole(): Int = actingRole ?: myRole.value
 
     private fun actorNick(): String {
         val sharedRoom = shared.value
+        // Если хост применяет намерение гостя, подпись должна быть ником гостя,
+        // а не хоста (в веб-версии для этого есть actorNick()).
+        val acting = actingRole
+        if (acting != null && acting != myRole.value) {
+            val p = sharedRoom?.players?.getOrNull(acting)
+            if (!p.isNullOrEmpty()) return p
+            return if (acting == 1) "Игрок 2" else "Игрок 1"
+        }
         return myNick.value.ifEmpty {
             if (actorRole() == 1) (sharedRoom?.players?.getOrNull(1) ?: "Игрок 2") else "Игрок 1"
         }
@@ -176,8 +189,17 @@ class GameController(
         lastLaunchedModeSeq = 0
         myRole.value = 1
         wsError.value = ""
+        hostSeen = false
         connectSocket(clean, 1)
         store.saveSession(clean, 1, myNick.value)
+        hostSignalJob?.cancel()
+        hostSignalJob = scope.launch {
+            delay(20000)
+            if (!hostSeen && sharedKey == clean && myRole.value == 1) {
+                wsError.value = "Не удалось подключиться. Проверьте ключ и что хост не вышел из комнаты."
+                leaveRoom()
+            }
+        }
     }
 
     private fun connectSocket(key: String, role: Int) {
@@ -185,6 +207,8 @@ class GameController(
     }
 
     fun leaveRoom() {
+        hostSignalJob?.cancel()
+        hostSeen = true
         val k = sharedKey
         if (k.isNotEmpty()) {
             val s = shared.value
@@ -253,6 +277,12 @@ class GameController(
         store.saveShared(room)
         if (sharedKey.isEmpty()) sharedKey = room.key
         if (isHost()) socket.sendState("menu", mapOf("room" to sharedToJson(room)))
+        // Сохраняем комнату в аккаунт (как веб-версия, с задержкой 350 мс).
+        saveRoomJob?.cancel()
+        saveRoomJob = scope.launch {
+            delay(350)
+            roomAccount.saveSharedRoom(room)
+        }
     }
 
     private fun ensureModeId(mode: Mode): String {
@@ -381,7 +411,7 @@ class GameController(
     }
 
     fun enterRiddleMode() {
-        val key = currentKey.ifEmpty { sharedKey }
+        val key = sharedKey.ifEmpty { currentKey }
         if (key.isEmpty()) return
         currentKey = key
         activeModeKeyRef = key
@@ -662,7 +692,10 @@ class GameController(
     }
 
     fun enterCheckersMode() {
-        val key = ensureModeId(Mode.Checkers)
+        // В веб-версии комната шашек использует общий ключ комнаты (currentKey),
+        // а не отдельный CHK-идентификатор — иначе веб-хост и нативный гость
+        // оказались бы в разных комнатах.
+        val key = currentKey.ifEmpty { sharedKey }.ifEmpty { ensureModeId(Mode.Checkers) }
         currentKey = key
         activeModeKeyRef = key
         var room = store.readCheckers(key)
@@ -831,7 +864,6 @@ class GameController(
 
     fun enterWordsMode() {
         val key = ensureModeId(Mode.Words)
-        currentKey = key
         activeModeKeyRef = key
         var room = store.readWords(key)
         if (room == null && isHost()) {
@@ -899,7 +931,6 @@ class GameController(
 
     fun enterTodMode() {
         val key = ensureModeId(Mode.TruthOrDare)
-        currentKey = key
         activeModeKeyRef = key
         var room = store.readTod(key)
         if (room == null && isHost()) {
@@ -1028,7 +1059,6 @@ class GameController(
 
     fun enterWatchMode() {
         val key = ensureModeId(Mode.Watch)
-        currentKey = key
         activeModeKeyRef = key
         var room = store.readWatch(key)
         if (room == null && isHost()) {
@@ -1121,8 +1151,23 @@ class GameController(
         if (msg.senderId == "server") {
             val assigned = payload["assignedRole"]?.let { (it as? JsonPrimitive)?.content?.toIntOrNull() }
             if (assigned != null && assigned != myRole.value) {
+                // Сервер мог ещё держать наш старый слот и выдать противоположную роль.
+                // Просим нужную роль повторно, как веб-версия.
+                if (roleRetries < 5) {
+                    roleRetries++
+                    val wanted = myRole.value
+                    val key = sharedKey
+                    scope.launch {
+                        delay(900L * roleRetries)
+                        if (key.isNotEmpty() && sharedKey == key && myRole.value == wanted) {
+                            socket.connect(key, wanted, myNick.value)
+                        }
+                    }
+                    return
+                }
                 myRole.value = assigned
             }
+            roleRetries = 0
             val players = payload["players"]
             if (players is JsonArray) {
                 val fresh = MutableList<String?>(2) { null }
@@ -1136,7 +1181,10 @@ class GameController(
                 val s = shared.value
                 if (s != null) saveShared(s.copy(players = fresh))
             }
-            if (isHost()) announceRoomState()
+            if (isHost()) {
+                syncPlayersToRooms()
+                announceRoomState()
+            }
             // проверим, не пора ли гостю запустить режим
             maybeLaunchFromShared()
         } else {
@@ -1149,7 +1197,10 @@ class GameController(
                 fresh[if (role == 1) 1 else 0] = nick
                 saveShared(s.copy(players = fresh))
             }
-            if (isHost()) announceRoomState()
+            if (isHost()) {
+                syncPlayersToRooms()
+                announceRoomState()
+            }
         }
     }
 
@@ -1165,6 +1216,7 @@ class GameController(
         if (leftRole != null && leftRole != myRole.value) {
             pauseActiveGame()
         }
+        if (isHost()) syncPlayersToRooms()
     }
 
     fun syncPlayersToRooms() {
@@ -1192,6 +1244,8 @@ class GameController(
 
     private fun applyRemoteShared(obj: JsonObject) {
         val room = decodeShared(obj) ?: return
+        hostSeen = true
+        hostSignalJob?.cancel()
         val prev = shared.value
         val merged = if (prev != null && prev.key == room.key) {
             room.copy(modeRoomIds = prev.modeRoomIds + room.modeRoomIds)
