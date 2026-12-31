@@ -53,8 +53,8 @@ private const val DEFAULT_ANIMATION = 1.033f
  */
 @Composable
 fun Panda3DView(modifier: Modifier = Modifier) {
-    val holder = remember { Panda3DHolder() }
     var failed by remember { mutableStateOf(false) }
+    val viewRef = remember { PandaViewRef() }
 
     if (failed) {
         Image(
@@ -70,8 +70,8 @@ fun Panda3DView(modifier: Modifier = Modifier) {
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_START -> holder.controller?.start()
-                Lifecycle.Event.ON_STOP -> holder.controller?.stop()
+                Lifecycle.Event.ON_START -> PandaFilament.resume()
+                Lifecycle.Event.ON_STOP -> PandaFilament.pause()
                 else -> Unit
             }
         }
@@ -83,31 +83,65 @@ fun Panda3DView(modifier: Modifier = Modifier) {
         modifier = modifier,
         factory = { ctx ->
             val view = TextureView(ctx).apply { isOpaque = false }
-            val controller = PandaFilamentController(ctx, view)
-            if (controller.setup()) {
-                holder.controller = controller
-                controller.start()
-            } else {
-                controller.release()
-                failed = true
-            }
+            viewRef.view = view
+            if (!PandaFilament.attach(ctx, view)) failed = true
             view
         },
         onRelease = {
-            holder.controller?.release()
-            holder.controller = null
+            viewRef.view?.let { PandaFilament.detach(it) }
+            viewRef.view = null
         }
     )
 }
 
-private class Panda3DHolder {
-    var controller: PandaFilamentController? = null
+private class PandaViewRef {
+    var view: TextureView? = null
+}
+
+/**
+ * Один Filament-рендер на процесс. При уходе с главного экрана движок НЕ
+ * уничтожается (повторное создание/разрушение Engine и есть источник нативных
+ * падений), а лишь отвязывается от TextureView; при возврате на главную
+ * экран рендер подключается к новому TextureView.
+ */
+private object PandaFilament {
+    private var controller: PandaFilamentController? = null
+    private var currentView: TextureView? = null
+
+    fun attach(context: Context, view: TextureView): Boolean {
+        val existing = controller
+        if (existing != null && existing.isAlive) {
+            currentView = view
+            existing.attachTo(context, view)
+            existing.start()
+            return true
+        }
+        val c = PandaFilamentController(context)
+        if (!c.setup()) {
+            c.release()
+            return false
+        }
+        controller = c
+        currentView = view
+        c.attachTo(context, view)
+        c.start()
+        return true
+    }
+
+    fun detach(view: TextureView) {
+        if (currentView !== view) return
+        currentView = null
+        controller?.detach()
+    }
+
+    fun pause() { controller?.stop() }
+    fun resume() { if (currentView != null) controller?.start() }
 }
 
 private class PandaFilamentController(
-    private val context: Context,
-    private val textureView: TextureView
+    private var context: Context
 ) {
+    private var textureView: TextureView? = null
     private var engine: Engine? = null
     private var renderer: Renderer? = null
     private var scene: Scene? = null
@@ -137,7 +171,7 @@ private class PandaFilamentController(
             swapChain = e.createSwapChain(surface, u.swapChainFlags)
             val r = renderer
             if (r != null) {
-                textureView.display?.let { displayHelper?.attach(r, it) }
+                textureView?.display?.let { displayHelper?.attach(r, it) }
             }
         }
 
@@ -159,6 +193,23 @@ private class PandaFilamentController(
             c.setProjection(FOV_DEGREES, width.toDouble() / height.toDouble(), 0.1, 100.0, Camera.Fov.VERTICAL)
             engine?.let { FilamentHelper.synchronizePendingFrames(it) }
         }
+    }
+
+    val isAlive: Boolean get() = engine != null && !released
+
+    fun attachTo(context: Context, view: TextureView) {
+        this.context = context
+        this.textureView = view
+        lastRenderNanos = 0L
+        uiHelper?.attachTo(view)
+    }
+
+    /** Отвязывает рендер от TextureView, но оставляет движок и сцену живыми. */
+    fun detach() {
+        stop()
+        displayHelper?.detach()
+        try { uiHelper?.detach() } catch (_: Throwable) {}
+        textureView = null
     }
 
     fun setup(): Boolean {
@@ -248,7 +299,6 @@ private class PandaFilamentController(
             uh.renderCallback = surfaceCallback
             uiHelper = uh
             displayHelper = DisplayHelper(context)
-            uh.attachTo(textureView)
 
             val helper = ChoreographerHelper(object : ChoreographerHelper.Callback {
                 override fun onFrame(frameTimeNanos: Long) {
@@ -290,77 +340,71 @@ private class PandaFilamentController(
         val v = filamentView ?: return
         if (lastRenderNanos != 0L && frameTimeNanos - lastRenderNanos < FRAME_INTERVAL_NANOS) return
 
-        animator?.let { a ->
-            if (a.animationCount > 0) {
-                if (animationStartNanos == 0L) animationStartNanos = frameTimeNanos
-                val dur = a.getAnimationDuration(0).takeIf { it > 0.001f } ?: DEFAULT_ANIMATION
-                val t = ((frameTimeNanos - animationStartNanos) / 1_000_000_000f) % dur
-                a.applyAnimation(0, t)
-                a.updateBoneMatrices()
+        try {
+            animator?.let { a ->
+                if (a.animationCount > 0) {
+                    if (animationStartNanos == 0L) animationStartNanos = frameTimeNanos
+                    val dur = a.getAnimationDuration(0).takeIf { it > 0.001f } ?: DEFAULT_ANIMATION
+                    val t = ((frameTimeNanos - animationStartNanos) / 1_000_000_000f) % dur
+                    a.applyAnimation(0, t)
+                    a.updateBoneMatrices()
+                }
             }
-        }
 
-        if (r.beginFrame(sc, frameTimeNanos)) {
-            r.render(v)
-            r.endFrame()
-            lastRenderNanos = frameTimeNanos
+            if (r.beginFrame(sc, frameTimeNanos)) {
+                r.render(v)
+                r.endFrame()
+                lastRenderNanos = frameTimeNanos
+            }
+        } catch (t: Throwable) {
+            Log.e(TAG, "Ошибка кадра 3D-панды", t)
         }
     }
 
     fun release() {
         if (released) return
         released = true
-        frameHelper?.remove()
+        runCatching { frameHelper?.remove() }
         frameHelper = null
-        displayHelper?.detach()
-        try {
-            uiHelper?.detach()
-        } catch (_: Throwable) {
-            // ignore
-        }
-
+        runCatching { displayHelper?.detach() }
+        runCatching { uiHelper?.detach() }
         val e = engine
         val s = scene
-        asset?.let { a ->
-            s?.removeEntities(a.entities)
-            assetLoader?.destroyAsset(a)
-        }
+        val a = asset
+        runCatching { a?.let { s?.removeEntities(it.entities); assetLoader?.destroyAsset(it) } }
         asset = null
         animator = null
-
-        resourceLoader?.destroy()
+        runCatching { resourceLoader?.destroy() }
         resourceLoader = null
-        materialProvider?.let { it.destroyMaterials(); it.destroy() }
+        runCatching { materialProvider?.let { it.destroyMaterials(); it.destroy() } }
         materialProvider = null
-        assetLoader?.destroy()
+        runCatching { assetLoader?.destroy() }
         assetLoader = null
-        indirectLight?.let { e?.destroyIndirectLight(it) }
+        runCatching { indirectLight?.let { e?.destroyIndirectLight(it) } }
         indirectLight = null
-        lightEntities.forEach { EntityManager.get().destroy(it) }
+        runCatching { if (e != null) lightEntities.forEach { e.destroyEntity(it); EntityManager.get().destroy(it) } }
         lightEntities.clear()
-        swapChain?.let {
-            e?.destroySwapChain(it)
-            e?.flushAndWait()
-        }
+        runCatching { swapChain?.let { e?.destroySwapChain(it); e?.flushAndWait() } }
         swapChain = null
-
         if (e != null) {
-            renderer?.let { e.destroyRenderer(it) }
-            filamentView?.let { e.destroyView(it) }
-            s?.let { e.destroyScene(it) }
-            camera?.let {
-                e.destroyCameraComponent(it.entity)
-                EntityManager.get().destroy(it.entity)
+            runCatching { renderer?.let { e.destroyRenderer(it) } }
+            runCatching { filamentView?.let { e.destroyView(it) } }
+            runCatching { s?.let { e.destroyScene(it) } }
+            runCatching {
+                camera?.let {
+                    e.destroyCameraComponent(it.entity)
+                    EntityManager.get().destroy(it.entity)
+                }
             }
-            e.destroy()
+            runCatching { e.destroy() }
         }
-
         renderer = null
         filamentView = null
         scene = null
         camera = null
         uiHelper = null
         displayHelper = null
+        textureView = null
         engine = null
     }
 }
