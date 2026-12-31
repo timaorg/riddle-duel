@@ -1,5 +1,6 @@
 package ru.tima.duelzagadok.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -49,6 +50,12 @@ fun DuoVersusRoot() {
     var chatFriend by remember { mutableStateOf<FriendItem?>(null) }
     var showSplash by remember { mutableStateOf(true) }
 
+    BackHandler(enabled = !showSplash && screen != DuoScreen.Home && screen != DuoScreen.Menu) {
+        val isMode = screen == DuoScreen.Game || screen == DuoScreen.Words ||
+            screen == DuoScreen.Checkers || screen == DuoScreen.TruthOrDare || screen == DuoScreen.Watch
+        if (isMode) vm.controller.leaveToMenu()
+        vm.screen.value = DuoScreen.Menu
+    }
     LaunchedEffect(showSplash, screen) {
         if (!showSplash && (screen == DuoScreen.Menu || screen == DuoScreen.Home)) music.play() else music.pause()
     }
