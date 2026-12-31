@@ -233,7 +233,8 @@ fun HomeHubScreen(vm: DuoViewModel) {
                             .height(40.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .background(Color(0xB3101226))
-                            .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(12.dp)),
+                            .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(12.dp))
+                            .clickable { vm.screen.value = DuoScreen.SelectMode },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(

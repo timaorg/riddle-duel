@@ -310,7 +310,7 @@ private class PandaFilamentController(
             runCatching {
                 val names = (0 until anim.animationCount).map { anim.getAnimationName(it) }
                 val base = names.indexOfFirst { it == "mixamo.com" }.let { if (it >= 0) it else 0 }
-                val mirror = names.indexOfFirst { it == "dance_mirror" }
+                val mirror = names.indexOfFirst { it == "dance_reverse" }
                 danceAnimIndices = buildList {
                     add(base)
                     if (mirror >= 0) add(mirror)

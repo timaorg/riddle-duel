@@ -105,7 +105,7 @@ fun HubScreen(vm: DuoViewModel) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                RailButton("▶", "Играть", true) { vm.screen.value = DuoScreen.Menu }
+                RailButton("▶", "Играть", true) { vm.screen.value = DuoScreen.Home }
                 RailButton("👤", "Профиль", false) { vm.screen.value = DuoScreen.Profile }
                 RailButton("👥", "Друзья", false) { vm.screen.value = DuoScreen.Friends }
                 RailButton("✉", "Запросы", false) { vm.screen.value = DuoScreen.Requests }

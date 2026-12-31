@@ -257,7 +257,7 @@ fun ChatScreen(
                 .padding(vertical = 8.dp, horizontal = 6.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            RailItem(Icons.Filled.PlayArrow, "Играть") { onNavigate(DuoScreen.Menu) }
+            RailItem(Icons.Filled.PlayArrow, "Играть") { onNavigate(DuoScreen.Home) }
             RailItem(Icons.Filled.Person, "Профиль") { onNavigate(DuoScreen.Profile) }
             RailItem(Icons.Filled.People, "Друзья") { onNavigate(DuoScreen.Friends) }
             RailItem(Icons.Filled.Email, "Запросы") { onNavigate(DuoScreen.Requests) }
