@@ -46,6 +46,10 @@ object FirebaseInit {
         return db
     }
 
+    /** Web OAuth client ID проекта — нужен Credential Manager для входа через Google. */
+    const val GOOGLE_WEB_CLIENT_ID =
+        "958636682038-obil6amki8gp7rvk0c7j2mqfm3dtcet8.apps.googleusercontent.com"
+
     const val AUTH_DOMAIN = "zagadki-2b560.firebaseapp.com"
     const val PROJECT_ID = "zagadki-2b560"
     const val APP_ID = "1:958636682038:web:5e5bb790ead4a2c1da6197"

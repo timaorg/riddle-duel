@@ -3,6 +3,7 @@ package ru.tima.duelzagadok.core
 import android.content.Context
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.UserProfileChangeRequest
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
@@ -56,6 +57,13 @@ class AccountRepository(private val context: Context) {
     suspend fun register(email: String, password: String) {
         val result = auth.createUserWithEmailAndPassword(email.trim().lowercase(), password).await()
         result.user?.sendEmailVerification()?.await()
+        refreshProfile()
+    }
+
+    /** Вход через Google: обменивает Google ID-токен на сессию Firebase. */
+    suspend fun signInWithGoogle(idToken: String) {
+        val credential = GoogleAuthProvider.getCredential(idToken, null)
+        auth.signInWithCredential(credential).await()
         refreshProfile()
     }
 

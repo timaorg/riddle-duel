@@ -2,6 +2,11 @@ package ru.tima.duelzagadok.ui.screens
 
 import android.graphics.BitmapFactory
 import android.util.Base64
+import androidx.credentials.CredentialManager
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -131,6 +136,13 @@ fun AuthScreen(
             }
         }
         Spacer(Modifier.height(8.dp))
+        GoogleSignInButton(
+            account = account,
+            enabled = !busy,
+            onBusy = { b, msg -> busy = b; error = msg },
+            onSuccess = { password = ""; error = ""; onSuccess() }
+        )
+        Spacer(Modifier.height(8.dp))
         DuoTextField(email, { email = it }, "you@example.com", Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
         DuoTextField(
@@ -173,6 +185,49 @@ fun AuthScreen(
             "В аккаунте сохраняются профиль, друзья, переписка и приглашения в комнаты.",
             color = DuoColors.Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)
         )
+    }
+}
+
+@Composable
+private fun GoogleSignInButton(
+    account: AccountRepository,
+    enabled: Boolean,
+    onBusy: (Boolean, String) -> Unit,
+    onSuccess: () -> Unit
+) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    GhostButton("Войти через Google", Modifier.fillMaxWidth(), enabled = enabled) {
+        onBusy(true, "Входим через Google...")
+        scope.launch {
+            var message = ""
+            var ok = false
+            try {
+                val manager = CredentialManager.create(ctx)
+                val option = GetGoogleIdOption.Builder()
+                    .setServerClientId(ru.tima.duelzagadok.core.FirebaseInit.GOOGLE_WEB_CLIENT_ID)
+                    .setFilterByAuthorizedAccounts(false)
+                    .setAutoSelectEnabled(false)
+                    .build()
+                val request = GetCredentialRequest.Builder()
+                    .addCredentialOption(option)
+                    .build()
+                val credential = manager.getCredential(ctx, request).credential
+                if (credential is GoogleIdTokenCredential) {
+                    account.signInWithGoogle(credential.idToken)
+                    ok = true
+                } else {
+                    message = "Google не вернул данные для входа"
+                }
+            } catch (e: GetCredentialCancellationException) {
+                message = ""
+            } catch (e: Exception) {
+                message = "Не удалось войти через Google: ${e.message ?: ""}"
+            }
+            onBusy(false, message)
+            if (ok) onSuccess()
+        }
     }
 }
 
