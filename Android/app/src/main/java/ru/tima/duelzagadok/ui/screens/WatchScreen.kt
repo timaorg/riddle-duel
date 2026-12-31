@@ -14,6 +14,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import ru.tima.duelzagadok.ui.DuoGlassChipStyle
+import ru.tima.duelzagadok.ui.duoGlass
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -152,89 +159,118 @@ fun WatchScreen(vm: DuoViewModel) {
         }
     }
 
+    var showLink by remember { mutableStateOf(false) }
+    LaunchedEffect(r.url) {
+        // Как только видео включено/сменилось — окно ввода ссылки закрывается.
+        showLink = r.url.isEmpty()
+    }
+
+    // Ровно 1 см от края экрана и столько же между видео и чатом.
+    val dctx = androidx.compose.ui.platform.LocalContext.current
+    val oneCm = with(androidx.compose.ui.platform.LocalDensity.current) {
+        ((dctx.resources.displayMetrics.xdpi / 2.54f) / density).dp
+    }
+
     ModeScreen(
-        widthFraction = 0.76f, maxWidth = 1100.dp, horizontalPadding = 10.dp, verticalPadding = 6.dp,
+        widthFraction = 1f, maxWidth = 3000.dp, horizontalPadding = oneCm, verticalPadding = 2.dp,
         header = {
             Column(modifier = Modifier.fillMaxWidth()) {
-                ModeTopBar("Смотреть вместе") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Home }
-                PillsRow {
-                    Pill("Комната: ${r.key}")
-                    Pill("Вы: ${r.players.getOrNull(vm.controller.myRole.value)?.ifEmpty { null } ?: "Игрок"}")
-                    Pill(if (r.playing) "Идёт" else "Пауза")
-                }
+                ModeTopBar("Смотреть вместе", onExit = { vm.controller.leaveToMenu() })
             }
         }
     ) { _, _ ->
         Row(
             modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(oneCm)
         ) {
-            // ===== левая колонка: ссылка, видео (вписывается по высоте), управление =====
-            Column(
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+            // ===== левая колонка: крупное видео на всю высоту =====
+            Box(
+                modifier = Modifier.weight(1f).fillMaxHeight()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(DuoColors.BgDeep),
+                contentAlignment = Alignment.Center
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DuoTextField(url, { url = it }, "Вставьте ссылку на YouTube или видео (.mp4/.webm)", Modifier.weight(1f), onImeAction = {
-                        if (url.isNotBlank()) { vm.controller.watchSetUrl(url); url = "" }
-                    })
-                    AccentButton("Включить") {
-                        if (url.isNotBlank()) { vm.controller.watchSetUrl(url); url = "" }
-                    }
+                if (yt != null) {
+                    AndroidView(
+                        factory = { ctx ->
+                            val view = YouTubePlayerView(ctx)
+                            ytView = view
+                            view
+                        },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else if (vid != null) {
+                    AndroidView(
+                        factory = { ctx ->
+                            val view = PlayerView(ctx)
+                            view.player = exo
+                            view
+                        },
+                        update = { it.player = exo },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Text("Вставьте ссылку на видео — оно загрузится у обоих", color = DuoColors.Muted, fontSize = 13.sp)
                 }
-                // Видео: 16:9, но не выше оставшейся высоты экрана.
-                BoxWithConstraints(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
-                    contentAlignment = Alignment.Center
-                ) {
-                    val videoW = minOf(maxWidth, maxHeight * 16f / 9f)
-                    Box(
-                        modifier = Modifier
-                            .size(videoW, videoW * 9f / 16f)
-                            .background(DuoColors.BgDeep),
-                        contentAlignment = Alignment.Center
+
+                // Кнопки «Синхронизировать» и «Ссылка» — маленькие, в правом нижнем
+                // углу видео, чтобы не занимать экран.
+                if (!showLink) {
+                    Row(
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (yt != null) {
-                            AndroidView(
-                                factory = { ctx ->
-                                    val view = YouTubePlayerView(ctx)
-                                    ytView = view
-                                    view
-                                },
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        } else if (vid != null) {
-                            AndroidView(
-                                factory = { ctx ->
-                                    val view = PlayerView(ctx)
-                                    view.player = exo
-                                    view
-                                },
-                                update = { it.player = exo },
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        } else {
-                            Text("Вставьте ссылку на видео — оно загрузится у обоих", color = DuoColors.Muted, fontSize = 12.sp)
+                        Box(
+                            modifier = Modifier
+                                .duoGlass(RoundedCornerShape(10.dp), DuoGlassChipStyle)
+                                .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(10.dp))
+                                .clickable { vm.controller.watchAction(GameControllerPatch.sync(r, currentTime, host)) }
+                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                        ) {
+                            Text("⟳ Синхронизировать", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .duoGlass(RoundedCornerShape(10.dp), DuoGlassChipStyle)
+                                .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(10.dp))
+                                .clickable { showLink = true }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text("🔗 Ссылка", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        if (r.url.isEmpty()) "Видео не выбрано" else
-                            (if (r.kind == "yt") "YouTube" else "Видео") + " · " + WatchLogic.hostNow(r.playing, r.time, r.rate, r.updatedAt, System.currentTimeMillis()).toInt() + "с",
-                        color = DuoColors.Muted, fontSize = 11.sp, modifier = Modifier.weight(1f), maxLines = 1
-                    )
-                    AccentButton("▶ / ⏸") {
-                        vm.controller.watchAction(GameControllerPatch.toggle(r, currentTime, host))
+                } else {
+                    // Ввод ссылки поверх окна видео.
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .fillMaxWidth(0.78f)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xE60B1020))
+                            .padding(12.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Ссылка на видео", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                DuoTextField(url, { url = it }, "YouTube или .mp4/.webm", Modifier.weight(1f), onImeAction = {
+                                    if (url.isNotBlank()) {
+                                        vm.controller.watchSetUrl(url); url = ""; showLink = false
+                                    }
+                                })
+                                AccentButton("Включить") {
+                                    if (url.isNotBlank()) {
+                                        vm.controller.watchSetUrl(url); url = ""; showLink = false
+                                    }
+                                }
+                            }
+                        }
                     }
-                    GhostButton("−10с") { vm.controller.watchAction(GameControllerPatch.seek(r, maxOf(0.0, currentTime - 10), host)) }
-                    GhostButton("+10с") { vm.controller.watchAction(GameControllerPatch.seek(r, currentTime + 10, host)) }
-                    GhostButton("Синхронизировать") { vm.controller.watchAction(GameControllerPatch.sync(r, currentTime, host)) }
                 }
             }
             // ===== правая колонка: чат, прокручивается только список сообщений =====
             GlassCard(
-                modifier = Modifier.width(230.dp).fillMaxHeight()
+                modifier = Modifier.width(200.dp).fillMaxHeight()
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
                     Text("💬 Чат", color = DuoColors.Text, fontWeight = FontWeight.SemiBold)

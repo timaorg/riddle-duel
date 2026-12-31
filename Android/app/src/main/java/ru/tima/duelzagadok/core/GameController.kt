@@ -302,9 +302,14 @@ class GameController(
         selectedMenuMode = Mode.Riddle
         lastLaunchedModeSeq = 0
         lastRiddleResultSeen = 0
-        if (key.isNotEmpty()) {
-            store.banRoom(key)
-            scope.launch { roomAccount.deleteRoom(key) }
+        activeModeKeyRef = ""
+        // Жёсткий сброс: убираем вообще все локальные кэши комнат/режимов и
+        // сохранённые комнаты в аккаунте, чтобы сессия не восстановилась.
+        store.clearAllLocalRoomState()
+        if (key.isNotEmpty()) store.banRoom(key)
+        scope.launch {
+            if (key.isNotEmpty()) roomAccount.deleteRoom(key)
+            roomAccount.clearAllRooms()
         }
     }
 
@@ -1178,7 +1183,7 @@ class GameController(
         val room = watch.value ?: return
         val kind = if (parsed is WatchLogic.Media.YouTube) "yt" else "vid"
         saveWatch(room.copy(
-            url = url, kind = kind, time = 0.0, playing = false,
+            url = url, kind = kind, time = 0.0, playing = true,
             messages = room.messages + RoomMessage(kind = "sys", nick = "Система", text = "Видео загружено: ${url.take(80)}")
         ))
     }
@@ -1226,7 +1231,16 @@ class GameController(
             "hello" -> if (isHost()) announceRoomState()
             "leave" -> handleLeave(msg)
             "intent" -> if (isHost()) applyGuestIntent(payload.str("action"), payload.objOrNull("data") ?: JsonObject(emptyMap()))
-            "nav" -> if (!isHost()) emitEvent("authNav:" + payload.str("screen"))
+            "nav" -> if (!isHost()) {
+                val navTarget = payload.str("screen")
+                if (navTarget == "screenMenu") {
+                    // Хозяин вышел из режима — у гостя сессия тоже завершается.
+                    endSession()
+                    emitEvent("screenHome")
+                } else {
+                    emitEvent("authNav:" + navTarget)
+                }
+            }
             "menu" -> payload.objOrNull("room")?.let { applyRemoteShared(it) }
             "riddle" -> payload.objOrNull("room")?.let { applyRemoteRiddle(it) }
             "chk" -> payload.objOrNull("room")?.let { applyRemoteCheckers(it) }
@@ -1428,6 +1442,7 @@ class GameController(
     }
 
     private fun applyGuestIntent(action: String, data: JsonObject) {
+        var pendingEndSession = false
         val prevRole = myRole.value
         val prevActing = actingRole
         // Намерение пришло от гостя: хост применяет его у себя как хост,
@@ -1441,6 +1456,10 @@ class GameController(
                 "riddleOk" -> riddleHostOk()
                 "riddleFail" -> riddleHostFail()
                 "riddleNew" -> riddleHostNew()
+                "riddleSettings" -> riddleSetSettings(
+                    level = data.str("level").ifEmpty { null },
+                    duration = data.int("duration").takeIf { it > 0 }
+                )
                 "riddleRematch" -> riddleRematch()
                 "selectMode" -> selectMode(Mode.entries.firstOrNull { it.id == data.str("mode") } ?: Mode.Riddle)
                 "setMode" -> {
@@ -1463,9 +1482,8 @@ class GameController(
                     }
                 }
                 "leaveToMenu" -> {
-                    // Гость вернулся в меню: хост остаётся в комнате, но уведомляет его.
-                    socket.sendNav("screenMenu")
-                    emitEvent("screenMenu")
+                    // Гость вышел из режима: хост тоже завершает сессию.
+                    pendingEndSession = true
                 }
                 "chkMove" -> {
                     val from = (data["from"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content?.toIntOrNull() }
@@ -1506,6 +1524,10 @@ class GameController(
             myRole.value = prevRole
             actingRole = prevActing
         }
+        if (pendingEndSession) {
+            endSession()
+            emitEvent("screenHome")
+        }
     }
 
     // ===== утилиты =====
@@ -1529,8 +1551,62 @@ class GameController(
     fun dismissOverlay() { overlay.value = null }
 
     fun leaveToMenu() {
+        // Гость сообщает хосту, что вышел: сессия у обоих завершается,
+        // возврат в этот режим возможен только по новой сессии.
+        if (!isHost()) {
+            runCatching { socket.sendIntent("leaveToMenu") }
+        }
         endSession()
-        emitEvent("screenMenu")
+        emitEvent("screenHome")
+    }
+
+    /** Уровень и таймер в «Загадках»: хозяин меняет у себя, гость шлёт намерение. */
+    fun riddleSetSettings(level: String? = null, duration: Int? = null) {
+        if (!isHost()) {
+            val data = buildJsonObject {
+                if (level != null) put("level", level)
+                if (duration != null) put("duration", duration)
+            }
+            socket.sendIntent("riddleSettings", data)
+            return
+        }
+        val room = riddle.value ?: return
+        val newLevel = level?.takeIf { GameData.riddlesByLevel.containsKey(it) } ?: room.level
+        val newDuration = duration?.takeIf { it in 10..120 } ?: room.duration
+        if (newLevel == room.level && newDuration == room.duration) return
+        val now = System.currentTimeMillis()
+        if (newLevel != room.level && !room.finished) {
+            // Сменили уровень — сразу выдаём загадку нового уровня.
+            val next = RiddleLogic.pickRiddle(newLevel, emptyList(), Random.nextDouble())
+            val data = GameData.riddlesByLevel[newLevel]?.get(next.index) ?: GameData.riddlesByLevel.getValue("easy").first()
+            val current = RiddleData(q = data.q, a = data.a, h = data.h, i = next.index)
+            saveRiddle(
+                room.copy(
+                    level = newLevel,
+                    duration = newDuration,
+                    current = current,
+                    used = listOf(next.index),
+                    attemptsLeft = GameData.MAX_ATTEMPTS,
+                    lockedUntil = 0,
+                    resultSeq = room.resultSeq + 1,
+                    lastResult = null,
+                    endTime = now + newDuration * 1000L,
+                    answers = room.answers + RoomMessage(
+                        nick = "ИИ",
+                        text = "[${GameData.levelLabels[newLevel] ?: "Лёгкий"}] Загадка: ${current.q}",
+                        isAi = true
+                    )
+                )
+            )
+        } else {
+            saveRiddle(
+                room.copy(
+                    level = newLevel,
+                    duration = newDuration,
+                    endTime = now + newDuration * 1000L
+                )
+            )
+        }
     }
 
     fun cleanup() {

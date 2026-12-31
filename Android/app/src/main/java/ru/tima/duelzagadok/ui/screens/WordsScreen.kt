@@ -33,7 +33,6 @@ import ru.tima.duelzagadok.game.WordsLogic
 import ru.tima.duelzagadok.ui.AccentButton
 import ru.tima.duelzagadok.ui.ChatBubble
 import ru.tima.duelzagadok.ui.DuoScreen
-import ru.tima.duelzagadok.ui.PillsRow
 import ru.tima.duelzagadok.ui.ModeScreen
 import ru.tima.duelzagadok.ui.ModeTopBar
 import ru.tima.duelzagadok.ui.DuoTextField
@@ -88,29 +87,29 @@ fun WordsScreen(vm: DuoViewModel) {
           widthFraction = 0.5f, maxWidth = 760.dp, horizontalPadding = 12.dp, verticalPadding = 6.dp,
           header = {
               Column(modifier = androidx.compose.ui.Modifier.fillMaxWidth()) {
-                  ModeTopBar("Слова") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Home }
-                  Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                      PillsRow(modifier = Modifier.weight(1f)) {
-                          Pill("Комната: ${r.key}")
-                          Pill("Всё: города, машины, имена, названия, страны")
+                  ModeTopBar(
+                      title = "Слова",
+                      onExit = { vm.controller.leaveToMenu() },
+                      status = {
+                          Pill("Ход: ${r.players.getOrNull(r.turn) ?: "Игрок ${r.turn + 1}"}")
+                          Pill(if (reqLetter.isEmpty()) "Буква: любая" else "Буква: ${reqLetter.uppercase()}")
+                          Pill("Слов: ${r.usedWords.size}")
                       }
-                      GhostButton("Рестарт") { vm.controller.resetWords() }
-                  }
+                  )
               }
           }
       ) { _, _ ->
-        ScoreBoard(
-            (r.players.getOrNull(0) ?: "Игрок 1") + " (1)",
-            r.scores.getOrElse(0) { 0 },
-            r.players.getOrNull(1)?.ifEmpty { null } ?: "Ожидаем второго...",
-            r.scores.getOrElse(1) { 0 },
-            active0 = r.turn == 0, active1 = r.turn == 1
-        )
-        Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Pill("Ход: ${r.players.getOrNull(r.turn) ?: "Игрок ${r.turn + 1}"}")
-            Pill(if (reqLetter.isEmpty()) "Буква: любая" else "Буква: ${reqLetter.uppercase()}")
-            Pill("Слов: ${r.usedWords.size}")
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(modifier = Modifier.weight(1f)) {
+                ScoreBoard(
+                    (r.players.getOrNull(0) ?: "Игрок 1") + " (1)",
+                    r.scores.getOrElse(0) { 0 },
+                    r.players.getOrNull(1)?.ifEmpty { null } ?: "Ожидаем второго...",
+                    r.scores.getOrElse(1) { 0 },
+                    active0 = r.turn == 0, active1 = r.turn == 1
+                )
+            }
+            GhostButton("Рестарт") { vm.controller.resetWords() }
         }
         Spacer(Modifier.height(6.dp))
         GlassCard(modifier = Modifier.fillMaxWidth().weight(1f)) {

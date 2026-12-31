@@ -109,6 +109,25 @@ class RoomStore(context: Context) {
         clearSession()
     }
 
+    /**
+     * Полная очистка локальных данных комнат и режимов (при выходе из режима).
+     * Удаляет все сохранённые комнаты по известным префиксам, а не только текущую,
+     * чтобы старая сессия не могла всплыть снова.
+     */
+    fun clearAllLocalRoomState() {
+        val prefixes = listOf(
+            "duel_shared_menu_", "riddle_room_",
+            "mode:checkers:v1:room:", "mode:words:v1:room:",
+            "mode:tod:v1:room:", "mode:watch:v1:room:"
+        )
+        val doomed = prefs.all.keys.filter { k ->
+            k == SESSION_ROOM || prefixes.any { k.startsWith(it) }
+        }
+        val ed = prefs.edit()
+        doomed.forEach { ed.remove(it) }
+        ed.apply()
+    }
+
     /** Запрет восстановления комнаты после явного выхода. */
     fun banRoom(key: String) {
         if (key.isEmpty()) return

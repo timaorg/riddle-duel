@@ -326,10 +326,18 @@ fun SelectableRow(text: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 fun SpacerH(height: Int) { Spacer(Modifier.height(height.dp)) }
 
+/**
+ * Шапка экрана режима: название и [status] (ход/сторона/уровень) — в одной
+ * строке, кнопка выхода — справа. Информация о комнате не показывается.
+ */
 @Composable
-fun ModeTopBar(title: String, onExit: () -> Unit) {
+fun ModeTopBar(
+    title: String,
+    onExit: () -> Unit,
+    status: (@Composable () -> Unit)? = null
+) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -338,9 +346,17 @@ fun ModeTopBar(title: String, onExit: () -> Unit) {
             color = DuoColors.Text,
             fontWeight = FontWeight.Bold,
             fontSize = 18.sp,
-            maxLines = 1,
-            modifier = Modifier.weight(1f)
+            maxLines = 1
         )
+        if (status != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.weight(1f)
+            ) { status() }
+        } else {
+            Spacer(Modifier.weight(1f))
+        }
         GhostButton("В главное меню", onClick = onExit)
     }
 }

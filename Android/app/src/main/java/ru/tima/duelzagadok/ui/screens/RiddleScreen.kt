@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,7 +37,6 @@ import ru.tima.duelzagadok.ui.AccentButton
 import ru.tima.duelzagadok.ui.BadButton
 import ru.tima.duelzagadok.ui.ChatBubble
 import ru.tima.duelzagadok.ui.DuoScreen
-import ru.tima.duelzagadok.ui.PillsRow
 import ru.tima.duelzagadok.ui.ModeScreen
 import ru.tima.duelzagadok.ui.ModeTopBar
 import ru.tima.duelzagadok.ui.DuoTextField
@@ -45,6 +45,7 @@ import ru.tima.duelzagadok.ui.GhostButton
 import ru.tima.duelzagadok.ui.GlassCard
 import ru.tima.duelzagadok.ui.OkButton
 import ru.tima.duelzagadok.ui.Pill
+import ru.tima.duelzagadok.ui.SelectableChip
 import ru.tima.duelzagadok.ui.ScoreBoard
 import ru.tima.duelzagadok.ui.SectionTitle
 import ru.tima.duelzagadok.ui.theme.DuoColors
@@ -96,11 +97,7 @@ fun RiddleScreen(vm: DuoViewModel) {
           widthFraction = 0.82f, maxWidth = 1120.dp, horizontalPadding = 12.dp, verticalPadding = 6.dp,
           header = {
               Column(modifier = Modifier.fillMaxWidth()) {
-                  ModeTopBar("Загадки") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Home }
-                  PillsRow {
-                      Pill("Комната: ${r.key} (${r.duration}с)")
-                      Pill(GameData.levelLabels[r.level] ?: "Лёгкий")
-                  }
+                  ModeTopBar("Загадки", onExit = { vm.controller.leaveToMenu() })
               }
           }
       ) { _, _ ->
@@ -121,8 +118,33 @@ fun RiddleScreen(vm: DuoViewModel) {
                 active0 = r.turn == 0 && !r.finished,
                 active1 = r.turn == 1 && !r.finished
             )
-            GlassCard(modifier = Modifier.fillMaxWidth().weight(1f)) {
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    // Уровень и время раунда — их можно менять прямо в режиме.
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.horizontalScroll(rememberScrollState())
+                    ) {
+                        Text("Уровень:", color = DuoColors.Muted, fontSize = 10.sp)
+                        listOf("easy" to "Лёгкий", "hard" to "Сложный", "extreme" to "Экстремальный", "logic" to "На логику").forEach { (id, label) ->
+                            SelectableChip(label, selected = r.level == id) {
+                                vm.controller.riddleSetSettings(level = id)
+                            }
+                        }
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.horizontalScroll(rememberScrollState())
+                    ) {
+                        Text("Время:", color = DuoColors.Muted, fontSize = 10.sp)
+                        listOf(15, 20, 30, 45, 60).forEach { sec ->
+                            SelectableChip(sec.toString(), selected = r.duration == sec) {
+                                vm.controller.riddleSetSettings(duration = sec)
+                            }
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Pill("Ход: ${r.players.getOrNull(r.turn) ?: "Игрок ${r.turn + 1}"}")
                         Pill("Попыток: ${r.attemptsLeft} / ${GameData.MAX_ATTEMPTS}")
@@ -134,13 +156,13 @@ fun RiddleScreen(vm: DuoViewModel) {
                             r.lockedUntil != 0L && System.currentTimeMillis() < r.lockedUntil -> "✓"
                             else -> remaining.toString()
                         },
-                        fontSize = 28.sp, fontWeight = FontWeight.Black, color = DuoColors.Accent,
+                        fontSize = 22.sp, fontWeight = FontWeight.Black, color = DuoColors.Accent,
                         modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center
                     )
                     Text(r.current.q, color = DuoColors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Пиши ответ в чате «2. Ответ на загадку» — 3 попытки, проверка авто.",
-                        color = DuoColors.Muted, fontSize = 11.sp
+                        "Ответ — в чате «2. Ответ на загадку», проверка авто.",
+                        color = DuoColors.Muted, fontSize = 10.sp
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         GhostButton("Подсказка", Modifier.weight(1f)) { hint = "Подсказка: ${r.current.h}" }

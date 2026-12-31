@@ -60,6 +60,15 @@ class RoomAccountRepository(private val context: Context) {
         } catch (_: Exception) {}
     }
 
+    /** Удаляет все сохранённые в аккаунте комнаты (жёсткий сброс сессии). */
+    suspend fun clearAllRooms() {
+        val u = uid()
+        if (u.isEmpty()) return
+        try {
+            db.collection("roomStates").document(u).delete().await()
+        } catch (_: Exception) {}
+    }
+
     /** Возвращает самую свежую сохранённую комнату или null. */
     suspend fun restoreSharedRoom(): SharedRoom? {
         val u = uid()

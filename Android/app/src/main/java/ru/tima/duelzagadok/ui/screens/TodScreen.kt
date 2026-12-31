@@ -2,6 +2,7 @@ package ru.tima.duelzagadok.ui.screens
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -31,6 +33,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -39,7 +43,6 @@ import ru.tima.duelzagadok.game.TodLogic
 import ru.tima.duelzagadok.ui.AccentButton
 import ru.tima.duelzagadok.ui.ChatBubble
 import ru.tima.duelzagadok.ui.DuoScreen
-import ru.tima.duelzagadok.ui.PillsRow
 import ru.tima.duelzagadok.ui.ModeScreen
 import ru.tima.duelzagadok.ui.ModeTopBar
 import ru.tima.duelzagadok.ui.DuoTextField
@@ -74,20 +77,21 @@ fun TodScreen(vm: DuoViewModel) {
         widthFraction = 0.82f, maxWidth = 1120.dp, horizontalPadding = 12.dp, verticalPadding = 6.dp,
         header = {
             Column(modifier = Modifier.fillMaxWidth()) {
-                ModeTopBar("Правда или действие") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Home }
-                PillsRow {
-                    Pill("Комната: ${r.key}")
-                    Pill("Вы: ${if (myRole == 0) p0 else p1}")
-                    Pill(
-                        when (r.phase) {
-                            "spinning" -> "Крутится..."
-                            "choosing" -> "Выбор"
-                            "proposing" -> "Предложение"
-                            "active" -> if (r.choice == "truth") "Правда" else "Действие"
-                            else -> "Ожидание"
-                        }
-                    )
-                }
+                ModeTopBar(
+                    title = "Правда или действие",
+                    onExit = { vm.controller.leaveToMenu() },
+                    status = {
+                        Pill(
+                            when (r.phase) {
+                                "spinning" -> "Крутится..."
+                                "choosing" -> "Выбор"
+                                "proposing" -> "Предложение"
+                                "active" -> if (r.choice == "truth") "Правда" else "Действие"
+                                else -> "Ожидание"
+                            }
+                        )
+                    }
+                )
             }
         }
     ) { colW, screenH ->
@@ -123,14 +127,70 @@ fun TodScreen(vm: DuoViewModel) {
                         fontWeight = if (r.targetRole == 1) FontWeight.Bold else FontWeight.Normal,
                         modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp)
                     )
-                    // бутылка
+                    // Бутылка: корпус + горлышко. Горлышко — указатель (смотрит вверх).
+                    // Вся группа вращается вокруг центра круга.
                     Box(
                         modifier = Modifier.align(Alignment.Center)
-                            .size(width = bottleSide * 0.09f, height = bottleSide * 0.62f)
-                            .rotate(angle)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(DuoColors.Accent.copy(alpha = 0.85f))
-                    )
+                            .size(width = bottleSide * 0.62f, height = bottleSide * 0.62f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+                            val cx = size.width / 2f
+                            val cy = size.height / 2f
+                            val u = size.minDimension / 100f
+                            // поворот на угол бутылки: 0° — горлышко вверх
+                            val rad = Math.toRadians(angle.toDouble())
+                            val cos = kotlin.math.cos(rad).toFloat()
+                            val sin = kotlin.math.sin(rad).toFloat()
+                            fun p(x: Float, y: Float): Offset {
+                                // локальные координаты (y вниз), горлышко в -y
+                                val dx = x * u
+                                val dy = y * u
+                                return Offset(cx + dx * cos - dy * sin, cy + dx * sin + dy * cos)
+                            }
+                            // горлышко (узкое) — указатель
+                            val neck = Path().apply {
+                                moveTo(p(-3.2f, -32f).x, p(-3.2f, -32f).y)
+                                lineTo(p(3.2f, -32f).x, p(3.2f, -32f).y)
+                                lineTo(p(3.2f, -12f).x, p(3.2f, -12f).y)
+                                lineTo(p(-3.2f, -12f).x, p(-3.2f, -12f).y)
+                                close()
+                            }
+                            drawPath(neck, Color(0xFF2E8B57))
+                            // корпус
+                            val body = Path().apply {
+                                moveTo(p(-9f, -14f).x, p(-9f, -14f).y)
+                                lineTo(p(9f, -14f).x, p(9f, -14f).y)
+                                lineTo(p(12f, 16f).x, p(12f, 16f).y)
+                                quadraticBezierTo(
+                                    p(12f, 28f).x, p(12f, 28f).y,
+                                    p(0f, 28f).x, p(0f, 28f).y
+                                )
+                                quadraticBezierTo(
+                                    p(-12f, 28f).x, p(-12f, 28f).y,
+                                    p(-12f, 16f).x, p(-12f, 16f).y
+                                )
+                                close()
+                            }
+                            drawPath(body, Color(0xFF3FA35E))
+                            // этикетка
+                            val label = Path().apply {
+                                moveTo(p(-9.5f, -2f).x, p(-9.5f, -2f).y)
+                                lineTo(p(9.5f, -2f).x, p(9.5f, -2f).y)
+                                lineTo(p(10.5f, 12f).x, p(10.5f, 12f).y)
+                                lineTo(p(-10.5f, 12f).x, p(-10.5f, 12f).y)
+                                close()
+                            }
+                            drawPath(label, Color(0xFFFF8A3D))
+                            // блик
+                            drawLine(
+                                Color(0x66FFFFFF),
+                                p(-5f, -8f), p(-6.5f, 18f),
+                                strokeWidth = 2.2f * u,
+                                cap = androidx.compose.ui.graphics.StrokeCap.Round
+                            )
+                        }
+                    }
                 }
             }
             val banner = when (r.phase) {

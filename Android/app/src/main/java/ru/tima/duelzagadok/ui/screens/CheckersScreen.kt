@@ -37,7 +37,6 @@ import ru.tima.duelzagadok.game.CheckersLogic
 import ru.tima.duelzagadok.ui.AccentButton
 import ru.tima.duelzagadok.ui.ChatBubble
 import ru.tima.duelzagadok.ui.DuoScreen
-import ru.tima.duelzagadok.ui.PillsRow
 import ru.tima.duelzagadok.ui.ModeScreen
 import ru.tima.duelzagadok.ui.ModeTopBar
 import ru.tima.duelzagadok.ui.DuoTextField
@@ -65,29 +64,33 @@ fun CheckersScreen(vm: DuoViewModel) {
     val myTurn = r.turn == mySide
 
     ModeScreen(
-        widthFraction = 0.8f, maxWidth = 1120.dp, horizontalPadding = 12.dp, verticalPadding = 6.dp,
+        widthFraction = 0.95f, maxWidth = 1400.dp, horizontalPadding = 12.dp, verticalPadding = 6.dp,
         header = {
             Column(modifier = Modifier.fillMaxWidth()) {
-                ModeTopBar("Шашки") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Home }
-                PillsRow {
-                    Pill("Комната: ${r.key}")
-                    Pill("Сторона: ${if (mySide == "w") "Белые" else "Чёрные"}")
-                    Pill(if (r.finished) "Финал" else "Ход: ${if (r.turn == "w") "Белые" else "Чёрные"}")
-                }
+                ModeTopBar(
+                    title = "Шашки",
+                    onExit = { vm.controller.leaveToMenu() },
+                    status = {
+                        Pill("Сторона: ${if (mySide == "w") "Белые" else "Чёрные"}")
+                        Pill(if (r.finished) "Финал" else "Ход: ${if (r.turn == "w") "Белые" else "Чёрные"}")
+                    }
+                )
             }
         }
     ) { colW, screenH ->
-        val leftW = (colW - 10.dp) * (1f / 1.62f)
-        val boardSide = minOf(leftW, screenH * 0.92f)
+        val gap = 10.dp
+        val leftW = (colW - gap) * (1.5f / 2.25f)
+        val availH = screenH - 14.dp
+        val boardSide = minOf(leftW, availH)
         Row(
             modifier = Modifier.fillMaxSize(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
           // ===== левая колонка: доска строго квадратная и по высоте экрана =====
           Column(
-              modifier = Modifier.weight(1f).fillMaxHeight(),
+              modifier = Modifier.weight(1.5f).fillMaxHeight(),
               horizontalAlignment = Alignment.CenterHorizontally,
-              verticalArrangement = Arrangement.Center
+              verticalArrangement = Arrangement.Top
           ) {
             Box(modifier = Modifier.size(boardSide)) {
               Column(
@@ -153,7 +156,7 @@ fun CheckersScreen(vm: DuoViewModel) {
 
           // ===== правая колонка: инфо + кнопки + чат (скроллится только список) =====
           Column(
-              modifier = Modifier.weight(0.62f).fillMaxHeight(),
+              modifier = Modifier.weight(0.75f).fillMaxHeight(),
               verticalArrangement = Arrangement.spacedBy(6.dp)
           ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
