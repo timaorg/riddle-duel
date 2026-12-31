@@ -50,6 +50,8 @@ class GameController(
 ) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val socket = RoomSocket(scope)
+    val roomAccount = RoomAccountRepository(context)
+    private var saveRoomJob: Job? = null
 
     val myNick = MutableStateFlow(store.lastNick().ifEmpty { "" })
     val myRole = MutableStateFlow(0)
@@ -185,6 +187,13 @@ class GameController(
         sharedKey = clean
         currentKey = clean
         lastLaunchedModeSeq = 0
+        // Сбрасываем состояние прошлой комнаты, чтобы не показать чужие данные.
+        shared.value = null
+        riddle.value = null
+        checkers.value = null
+        words.value = null
+        tod.value = null
+        watch.value = null
         myRole.value = 1
         wsError.value = ""
         hostSeen = false
@@ -275,6 +284,12 @@ class GameController(
         store.saveShared(room)
         if (sharedKey.isEmpty()) sharedKey = room.key
         if (isHost()) socket.sendState("menu", mapOf("room" to sharedToJson(room)))
+        // Сохраняем комнату в аккаунт (как веб-версия, с задержкой 350 мс).
+        saveRoomJob?.cancel()
+        saveRoomJob = scope.launch {
+            delay(350)
+            roomAccount.saveSharedRoom(room)
+        }
     }
 
     private fun ensureModeId(mode: Mode): String {
