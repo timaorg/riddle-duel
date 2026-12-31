@@ -175,21 +175,28 @@ class FriendsRepository(private val context: Context) {
         val q = raw.trimStart('@')
         try {
             val byId = db.collection("publicProfiles").document(raw).get().await()
-            if (byId.exists()) return byId.data()?.let { it + ("uid" to byId.id) }
+            if (byId.exists()) return withUid(byId.data, byId.id)
             val byUname = db.collection("publicProfiles")
                 .whereEqualTo("usernameLower", q.lowercase()).limit(1).get().await()
             if (!byUname.isEmpty) {
                 val d = byUname.documents.first()
-                return d.data()?.let { it + ("uid" to d.id) }
+                return withUid(d.data, d.id)
             }
             val byNick = db.collection("publicProfiles")
                 .whereEqualTo("nickLower", q.lowercase()).limit(1).get().await()
             if (!byNick.isEmpty) {
                 val d = byNick.documents.first()
-                return d.data()?.let { it + ("uid" to d.id) }
+                return withUid(d.data, d.id)
             }
         } catch (_: Exception) {}
         return null
+    }
+
+    private fun withUid(data: Map<String, Any?>?, id: String): Map<String, Any?>? {
+        if (data == null) return null
+        val out = LinkedHashMap<String, Any?>(data)
+        out["uid"] = id
+        return out
     }
 
     suspend fun addFriend(query: String, myNick: String, myUsername: String, myPhoto: String): String {
