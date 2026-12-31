@@ -7,16 +7,12 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -37,9 +33,9 @@ enum class PetKind(val title: String) {
 
 /**
  * Танцующий питомец.
- * Панда — ассет (res/drawable-nodpi/panda.png) с танцевальной анимацией:
- * пружинящее покачивание вверх-вниз, лёгкий наклон корпуса, «дыхание» и
- * плавающие нотки/звёздочки. Кот/Лис/Робот остаются процедурными.
+ * Панда — настоящий 3D-рендер модели res/raw/panda_dance.glb (риг Mixamo,
+ * анимация ~1.03 с) через Filament: см. [Panda3DView]. Вокруг — плавающие
+ * нотки/звёздочки и тень. Кот/Лис/Робот остаются процедурными.
  */
 @Composable
 fun HubPet(kind: PetKind, modifier: Modifier = Modifier) {
@@ -56,7 +52,6 @@ fun HubPet(kind: PetKind, modifier: Modifier = Modifier) {
 
     if (kind == PetKind.Panda) {
         val bounce = (sin(beat * 2 * PI).toFloat() + 1f) / 2f     // 0..1 плавный прыжок
-        val sway = sin(beat * 2 * PI).toFloat()                    // -1..1 наклон
 
         Box(modifier = modifier, contentAlignment = Alignment.Center) {
             // Светящиеся нотки/звёзды вокруг танцующей панды
@@ -82,19 +77,8 @@ fun HubPet(kind: PetKind, modifier: Modifier = Modifier) {
                     size = Size(420f * u - 70f * u * bounce, 62f * u)
                 )
             }
-            Image(
-                painter = painterResource(id = ru.tima.duelzagadok.R.drawable.panda),
-                contentDescription = "Панда",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxSize(0.86f)
-                    .graphicsLayer {
-                        translationY = 26f * (bounce - 0.5f) * 2f * 0.5f
-                        rotationZ = sway * 4.5f
-                        scaleX = 1f + 0.03f * sway
-                        scaleY = 1f - 0.02f * sway
-                    }
-            )
+            // Настоящая 3D-модель панды с родной анимацией (GLB, Filament).
+            Panda3DView(modifier = Modifier.fillMaxSize())
         }
         return
     }

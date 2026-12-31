@@ -13,9 +13,10 @@ android {
         applicationId = "ru.tima.duelzagadok"
         minSdk = 23
         targetSdk = 35
-        versionCode = 15
-        versionName = "5.4.13-native-1"
+        versionCode = 16
+        versionName = "5.4.13-native-2"
         vectorDrawables { useSupportLibrary = true }
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     signingConfigs {
@@ -92,6 +93,10 @@ dependencies {
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
+
+    // Настоящий 3D-рендер минимальной модели (.glb) с анимацией — панда
+    implementation("com.google.android.filament:filament-android:1.75.1")
+    implementation("com.google.android.filament:gltfio-android:1.75.1")
 
     // Настоящее glassmorphism: backdrop-blur (iOS-подобное стекло)
     implementation("dev.chrisbanes.haze:haze:1.5.4")
