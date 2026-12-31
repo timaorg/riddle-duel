@@ -139,26 +139,71 @@ private object PetFilament {
     fun pause() { controller?.stop() }
     fun resume() { if (currentView != null) controller?.start() }
 
-    /** Один тап по питомцу: реакция (шаг назад, злость) и затем другой танец. */
+    /** Один тап по питомцу: реакция (шаг назад, злость) и затем текущая анимация. */
     fun tap(slot: Int = 0) { controller?.tap(slot) }
+
+    /** Сменить анимацию питомца (idle/dance/waltz/lezginka/somersault/sleep). */
+    fun setAnim(slot: Int, anim: String) { controller?.setAnim(slot, anim) }
+
+    /** Сменить наряд питомца ("", "hat", "cap", "glasses", "scarf"). */
+    fun setOutfit(slot: Int, outfit: String) { controller?.setOutfit(slot, outfit) }
 }
 
 /** Тап по 3D-питомцу в текущей сцене (0 — хозяин, 1 — гость). */
 fun petTap(slot: Int = 0) { PetFilament.tap(slot) }
+
+/** Смена анимации 3D-питомца (слот 0 — хозяин, 1 — гость). */
+fun petSetAnim(slot: Int, anim: String) { PetFilament.setAnim(slot, anim) }
+
+/** Смена наряда 3D-питомца. */
+fun petSetOutfit(slot: Int, outfit: String) { PetFilament.setOutfit(slot, outfit) }
 
 private class PetSlot(
     var kind: PetKind,
     var stage: StagePet,
     var asset: FilamentAsset,
     var animator: Animator?,
-    var danceIndices: List<Int>,
-    var reactionIndex: Int,
-    var variant: Int = 0,
+    var clipIndices: Map<String, Int>,
+    var currentClip: String = PET_IDLE,
     var currentIndex: Int = 0,
     var startNanos: Long = 0L,
-    var inReaction: Boolean = false,
-    var reactionRequested: Boolean = false,
-    var reactionEndNanos: Long = 0L
+    var oneShot: Boolean = false,
+    var oneShotEndNanos: Long = 0L,
+    var pendingClip: String? = null,
+    var outfit: String = "",
+    var outfitEntities: Map<String, IntArray> = emptyMap(),
+    var lastOutfit: String? = null
+)
+
+private const val PET_IDLE = "idle"
+private const val PET_REACTION = "reaction"
+private const val PET_SLEEP = "sleep"
+private const val PET_SOMERSAULT = "somersault"
+
+/** Доступные анимации питомца (кнопки в гардеробе и в круге клика). */
+val PET_ANIMS: List<Pair<String, String>> = listOf(
+    "idle" to "Покой",
+    "dance" to "Танец",
+    "waltz" to "Вальс",
+    "lezginka" to "Лезгинка",
+    "somersault" to "Сальто",
+    "sleep" to "Спать"
+)
+
+/** Наряды питомца. */
+val PET_OUTFITS: List<Pair<String, String>> = listOf(
+    "" to "Без наряда",
+    "hat" to "Шапка",
+    "cap" to "Колпак",
+    "glasses" to "Очки",
+    "scarf" to "Шарф"
+)
+
+private val OUTFIT_ENTITIES: Map<String, List<String>> = mapOf(
+    "hat" to listOf("OutfitHat"),
+    "cap" to listOf("OutfitCap"),
+    "glasses" to listOf("OutfitGlasses"),
+    "scarf" to listOf("OutfitScarf")
 )
 
 private class Pet3DController(
@@ -336,6 +381,20 @@ private class Pet3DController(
         if (!isAlive) return
         val same = newStage == stage && slots.size == newStage.size
         if (same) return
+        // Изменились только анимация/наряд — не перезагружаем модели, обновляем слоты.
+        val onlyStyle = newStage.size == slots.size &&
+            slots.zip(newStage).all { (s, sp) -> s.stage.copy(anim = sp.anim, outfit = sp.outfit) == sp }
+        if (onlyStyle) {
+            stage = newStage
+            slots.forEachIndexed { i, s ->
+                val sp = newStage[i]
+                s.stage = sp
+                if (!s.oneShot) applyAnim(s, sp.anim)
+                s.outfit = sp.outfit
+                applyOutfit(s)
+            }
+            return
+        }
         stage = newStage
         clearSlots()
         val s = scene ?: return
@@ -353,25 +412,45 @@ private class Pet3DController(
 
                 val anim = a.instance.animator
                 val names = (0 until anim.animationCount).map { anim.getAnimationName(it) }
-                val base = names.indexOfFirst { it == "mixamo.com" }
-                    .let { if (it >= 0) it else names.indexOfFirst { it == "dance" }.let { d -> if (d >= 0) d else 0 } }
-                val second = names.indexOfFirst { it == "dance_reverse" || it == "dance2" }
-                val reaction = names.indexOfFirst { it == "reaction" }
-                val dances = buildList {
-                    if (anim.animationCount > 0) add(base)
-                    if (second >= 0) add(second)
+                // Именованные клипы из нового рига (idle/dance/waltz/lezginka/somersault/sleep/reaction).
+                // Для старых танцующих моделей — подстраховка на mixamo/dance.
+                val clips = LinkedHashMap<String, Int>()
+                for ((key, clipName) in listOf(
+                    PET_IDLE to "idle", "dance" to "dance", "waltz" to "waltz",
+                    "lezginka" to "lezginka", PET_SOMERSAULT to "somersault",
+                    PET_SLEEP to "sleep", PET_REACTION to "reaction"
+                )) {
+                    val idx = names.indexOfFirst { it == clipName }
+                    if (idx >= 0) clips[key] = idx
                 }
-                slots.add(
-                    PetSlot(
-                        kind = sp.kind,
-                        stage = sp,
-                        asset = a,
-                        animator = anim,
-                        danceIndices = dances,
-                        reactionIndex = reaction,
-                        currentIndex = dances.firstOrNull() ?: 0
-                    )
+                if (clips.isEmpty() && anim.animationCount > 0) {
+                    val base = names.indexOfFirst { it == "mixamo.com" || it == "dance" }.coerceAtLeast(0)
+                    clips[PET_IDLE] = base
+                    clips["dance"] = base
+                    if (names.indexOfFirst { it == "dance_reverse" || it == "dance2" }.also { if (it >= 0) clips["dance2"] = it } >= 0) Unit
+                    names.indexOfFirst { it == "reaction" }.takeIf { it >= 0 }?.let { clips[PET_REACTION] = it }
+                }
+                val outfitEnts = LinkedHashMap<String, IntArray>()
+                for ((key, ents) in OUTFIT_ENTITIES) {
+                    val arr = ents.flatMap { a.getEntitiesByName(it).toList() }.toIntArray()
+                    if (arr.isNotEmpty()) outfitEnts[key] = arr
+                }
+                val startClip = if (clips.containsKey(sp.anim)) sp.anim else PET_IDLE
+                val slot = PetSlot(
+                    kind = sp.kind,
+                    stage = sp,
+                    asset = a,
+                    animator = anim,
+                    clipIndices = clips,
+                    currentClip = startClip,
+                    currentIndex = clips[startClip] ?: clips.values.firstOrNull() ?: 0,
+                    outfit = sp.outfit,
+                    outfitEntities = outfitEnts
                 )
+                slots.add(slot)
+                // Все наряды по умолчанию скрыты (слой 0), включаются через гардероб.
+                slot.lastOutfit = null
+                applyOutfit(slot)
             } catch (t: Throwable) {
                 Log.e(TAG, "Не удалось загрузить питомца ${sp.kind.id}", t)
             }
@@ -413,9 +492,56 @@ private class Pet3DController(
 
     fun tap(slotIndex: Int) {
         val slot = slots.getOrNull(slotIndex) ?: return
-        val size = slot.danceIndices.size
-        if (size > 0) slot.variant = (slot.variant + 1) % size
-        slot.reactionRequested = true
+        val a = slot.animator ?: return
+        val idx = slot.clipIndices[PET_REACTION] ?: return
+        slot.currentIndex = idx
+        slot.startNanos = 0L
+        slot.oneShot = true
+        slot.pendingClip = slot.currentClip
+    }
+
+    private fun applyAnim(slot: PetSlot, anim: String) {
+        val idx = slot.clipIndices[anim] ?: slot.clipIndices[PET_IDLE] ?: return
+        slot.currentClip = anim
+        slot.currentIndex = idx
+        slot.startNanos = 0L
+        // Сальто проигрывается один раз и возвращает покой; сон и остальные — цикл.
+        slot.oneShot = anim == PET_SOMERSAULT
+        slot.pendingClip = if (slot.oneShot) PET_IDLE else null
+    }
+
+    fun setAnim(slotIndex: Int, anim: String) {
+        val slot = slots.getOrNull(slotIndex) ?: return
+        applyAnim(slot, anim)
+    }
+
+    fun setOutfit(slotIndex: Int, outfit: String) {
+        val slot = slots.getOrNull(slotIndex) ?: return
+        slot.outfit = outfit
+        applyOutfit(slot)
+    }
+
+    private fun applyOutfit(slot: PetSlot) {
+        if (slot.lastOutfit == slot.outfit) return
+        slot.lastOutfit = slot.outfit
+        val e = engine ?: return
+        val tm = e.transformManager
+        // Наряды в модели лежат с масштабом 0.0001. Показываем/прячем их,
+        // меняя масштаб узла (слой видимости не меняет геометрию модели).
+        slot.outfitEntities.forEach { (key, ents) ->
+            val visible = key == slot.outfit
+            val sc = if (visible) 1f else 0.0001f
+            ents.forEach { ent ->
+                runCatching {
+                    val inst = tm.getInstance(ent)
+                    if (inst != 0) {
+                        val m = tm.getTransform(inst, FloatArray(16))
+                        m[0] = sc; m[5] = sc; m[10] = sc
+                        tm.setTransform(inst, m)
+                    }
+                }
+            }
+        }
     }
 
     fun start() {
@@ -443,28 +569,25 @@ private class Pet3DController(
             slots.forEach { slot ->
                 val a = slot.animator ?: return@forEach
                 if (a.animationCount > 0) {
-                    if (slot.reactionRequested) {
-                        slot.reactionRequested = false
-                        if (slot.reactionIndex >= 0) {
-                            slot.inReaction = true
-                            slot.currentIndex = slot.reactionIndex
+                    applyOutfit(slot)
+                    if (slot.startNanos == 0L) slot.startNanos = frameTimeNanos
+                    if (slot.oneShot) {
+                        val dur = a.getAnimationDuration(slot.currentIndex).takeIf { it > 0.001f } ?: 1.0f
+                        val elapsed = (frameTimeNanos - slot.startNanos) / 1_000_000_000f
+                        if (elapsed >= dur) {
+                            // Разовая анимация (сальто/реакция) — возвращаемся к выбранной анимации.
+                            val pending = slot.pendingClip ?: PET_IDLE
+                            slot.oneShot = false
+                            val idx = slot.clipIndices[pending] ?: slot.clipIndices[PET_IDLE] ?: slot.currentIndex
+                            slot.currentClip = pending
+                            slot.currentIndex = idx
                             slot.startNanos = frameTimeNanos
-                            val rd = a.getAnimationDuration(slot.reactionIndex)
-                            slot.reactionEndNanos = frameTimeNanos + (rd * 1_000_000_000f).toLong()
-                        } else {
-                            slot.currentIndex = slot.danceIndices.getOrElse(slot.variant % slot.danceIndices.size.coerceAtLeast(1)) { 0 }
-                            slot.startNanos = frameTimeNanos
+                            slot.pendingClip = null
                         }
                     }
-                    if (slot.inReaction && frameTimeNanos >= slot.reactionEndNanos) {
-                        slot.inReaction = false
-                        slot.currentIndex = slot.danceIndices.getOrElse(slot.variant % slot.danceIndices.size.coerceAtLeast(1)) { 0 }
-                        slot.startNanos = frameTimeNanos
-                    }
-                    if (slot.startNanos == 0L) slot.startNanos = frameTimeNanos
                     val dur = a.getAnimationDuration(slot.currentIndex).takeIf { it > 0.001f } ?: 1.03f
                     val raw = (frameTimeNanos - slot.startNanos) / 1_000_000_000f
-                    val t = if (slot.inReaction) raw.coerceAtMost(dur) else raw % dur
+                    val t = if (slot.oneShot) raw.coerceAtMost(dur) else raw % dur
                     a.applyAnimation(slot.currentIndex, t)
                     a.updateBoneMatrices()
                 }

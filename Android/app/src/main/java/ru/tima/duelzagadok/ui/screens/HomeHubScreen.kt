@@ -17,9 +17,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Checkroom
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Person
@@ -78,8 +82,11 @@ fun HomeHubScreen(vm: DuoViewModel) {
     var friends by remember { mutableStateOf<List<FriendItem>>(emptyList()) }
     var invites by remember { mutableStateOf<List<InviteItem>>(emptyList()) }
     val scope = rememberCoroutineScope()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val chosenMode by vm.controller.chosenMode.collectAsState()
     val chosenPet by vm.controller.chosenPet.collectAsState()
+    val petAnim by vm.controller.chosenPetAnim.collectAsState()
+    val petOutfit by vm.controller.chosenPetOutfit.collectAsState()
     var lastTapAt by remember { mutableStateOf(0L) }
     val pet = remember(chosenPet) { PetKind.byId(chosenPet) }
 
@@ -103,6 +110,8 @@ fun HomeHubScreen(vm: DuoViewModel) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             HubPet(
                 kind = pet,
+                anim = petAnim,
+                outfit = petOutfit,
                 modifier = Modifier
                     .size(320.dp)
                     .pointerInput(pet) {
@@ -136,7 +145,7 @@ fun HomeHubScreen(vm: DuoViewModel) {
                 Text("${inv.fromNick} приглашает в лобби", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 AccentButton("Войти") {
                     vm.controller.acceptInvite(inv.roomKey, nick)
-                    vm.screen.value = DuoScreen.Menu
+                    vm.go(DuoScreen.Menu)
                     scope.launch { runCatching { vm.friends.dismissInvite(inv.from) } }
                 }
             }
@@ -148,20 +157,23 @@ fun HomeHubScreen(vm: DuoViewModel) {
                 modifier = Modifier
                     .width(88.dp)
                     .fillMaxHeight()
+                    .verticalScroll(rememberScrollState())
                     .duoGlass(RoundedCornerShape(20.dp), DuoGlassPanelStyle)
                     .border(1.dp, panelBorder, RoundedCornerShape(20.dp))
-                    .padding(vertical = 8.dp, horizontal = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                    .padding(vertical = 5.dp, horizontal = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(0.dp)
             ) {
                 RailItem(Icons.Filled.PlayArrow, "Играть", selected = true) {
-                    vm.screen.value = DuoScreen.Home
+                    vm.go(DuoScreen.Home)
                 }
-                RailItem(Icons.Filled.Person, "Профиль") { vm.screen.value = DuoScreen.Profile }
-                RailItem(Icons.Filled.People, "Друзья") { vm.screen.value = DuoScreen.Friends }
-                RailItem(Icons.Filled.Email, "Запросы") { vm.screen.value = DuoScreen.Requests }
-                RailItem(Icons.Filled.Groups, "Лобби") { vm.screen.value = DuoScreen.Menu }
-                RailItem(Icons.Outlined.ChatBubbleOutline, "Чат") { vm.screen.value = DuoScreen.Chat }
-                RailItem(Icons.Filled.Settings, "Настройка") { vm.screen.value = DuoScreen.Settings }
+                RailItem(Icons.Filled.Person, "Профиль") { vm.go(DuoScreen.Profile) }
+                RailItem(Icons.Filled.People, "Друзья") { vm.go(DuoScreen.Friends) }
+                RailItem(Icons.Filled.Email, "Запросы") { vm.go(DuoScreen.Requests) }
+                RailItem(Icons.Filled.Groups, "Лобби") { vm.go(DuoScreen.Menu) }
+                RailItem(Icons.Outlined.ChatBubbleOutline, "Чат") { vm.go(DuoScreen.Chat) }
+                RailItem(Icons.Filled.Checkroom, "Гардероб") { vm.go(DuoScreen.Wardrobe) }
+                RailItem(Icons.Filled.Settings, "Настройка") { vm.go(DuoScreen.Settings) }
+                RailItem(Icons.Filled.ExitToApp, "Выход") { vm.exitApp(ctx) }
             }
             Spacer(Modifier.width(12.dp))
 
@@ -224,7 +236,17 @@ fun HomeHubScreen(vm: DuoViewModel) {
                                                 }
                                                 val photo = profile?.photo ?: user?.photoUrl?.toString().orEmpty()
                                                 runCatching { vm.friends.inviteFriend(f.uid, key, nick, photo) }
-                                                vm.screen.value = DuoScreen.Menu
+                                                    .onSuccess {
+                                                        android.widget.Toast.makeText(
+                                                            ctx, "Приглашение отправлено", android.widget.Toast.LENGTH_SHORT
+                                                        ).show()
+                                                        vm.go(DuoScreen.Menu)
+                                                    }
+                                                    .onFailure {
+                                                        android.widget.Toast.makeText(
+                                                            ctx, it.message ?: "Не удалось пригласить", android.widget.Toast.LENGTH_LONG
+                                                        ).show()
+                                                    }
                                             }
                                         }
                                         .padding(horizontal = 7.dp, vertical = 4.dp)
@@ -240,7 +262,7 @@ fun HomeHubScreen(vm: DuoViewModel) {
                             .fillMaxWidth()
                             .duoGlass(RoundedCornerShape(11.dp), DuoGlassChipStyle)
                             .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(11.dp))
-                            .clickable { vm.screen.value = DuoScreen.Friends }
+                            .clickable { vm.go(DuoScreen.Friends) }
                             .padding(vertical = 7.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -266,7 +288,7 @@ fun HomeHubScreen(vm: DuoViewModel) {
                             .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(12.dp))
                             .clickable {
                                 vm.modeSelectReturn.value = DuoScreen.Home
-                                vm.screen.value = DuoScreen.SelectMode
+                                vm.go(DuoScreen.SelectMode)
                             },
                         contentAlignment = Alignment.Center
                     ) {
@@ -290,7 +312,7 @@ fun HomeHubScreen(vm: DuoViewModel) {
                                 val mode = chosenMode
                                 if (mode == null) {
                                     vm.modeSelectReturn.value = DuoScreen.Home
-                                    vm.screen.value = DuoScreen.SelectMode
+                                    vm.go(DuoScreen.SelectMode)
                                 } else {
                                     // Второй тап: создаём комнату и запускаем матч в выбранном режиме.
                                     val n = vm.controller.myNick.value.ifEmpty { nick }.ifEmpty { "Игрок 1" }
@@ -330,19 +352,19 @@ private fun RailItem(
             .background(if (selected) Color(0x443B5BD6) else Color.Transparent)
             .border(if (selected) 1.dp else 0.dp, if (selected) Color(0x669AA8FF) else Color.Transparent, RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = 7.dp),
+            .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(
             imageVector = icon,
             contentDescription = label,
             tint = if (selected) Color(0xFFDDE3FF) else Color(0xFFB9BFD9),
-            modifier = Modifier.size(24.dp)
+            modifier = Modifier.size(22.dp)
         )
         Text(
             label,
             color = if (selected) Color(0xFFE8ECFF) else Color(0xFFB9BFD9),
-            fontSize = 10.sp,
+            fontSize = 9.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
             maxLines = 1
         )

@@ -25,9 +25,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Checkroom
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Person
@@ -80,12 +84,15 @@ private val lobbyGreenBottom = Color(0xFF19B44F)
 @Composable
 fun HubScreen(vm: DuoViewModel) {
     val scope = rememberCoroutineScope()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val user by vm.account.user.collectAsState()
     val profile by vm.account.profile.collectAsState()
     val shared by vm.controller.shared.collectAsState()
     val wsError by vm.controller.wsError.collectAsState()
     val chosenMode by vm.controller.chosenMode.collectAsState()
     val chosenPet by vm.controller.chosenPet.collectAsState()
+    val chosenPetAnim by vm.controller.chosenPetAnim.collectAsState()
+    val chosenPetOutfit by vm.controller.chosenPetOutfit.collectAsState()
     val myRole by vm.controller.myRole.collectAsState()
     var friends by remember { mutableStateOf<List<FriendItem>>(emptyList()) }
     var invites by remember { mutableStateOf<List<InviteItem>>(emptyList()) }
@@ -119,6 +126,8 @@ fun HubScreen(vm: DuoViewModel) {
     LaunchedEffect(myRole, shared?.key) {
         if (myRole == 1 && shared != null) {
             vm.controller.choosePet(chosenPet.ifEmpty { "panda" })
+            vm.controller.choosePetAnim(chosenPetAnim.ifEmpty { "idle" })
+            vm.controller.choosePetOutfit(chosenPetOutfit)
         }
     }
 
@@ -126,17 +135,36 @@ fun HubScreen(vm: DuoViewModel) {
     // а свой питомец справа. Пока данных о втором игроке нет — один питомец.
     val hostPetId = shared?.pets?.getOrNull(0)?.takeIf { it.isNotEmpty() } ?: chosenPet
     val guestPetId = shared?.pets?.getOrNull(1)?.takeIf { it.isNotEmpty() }
+    val hostAnim = shared?.petAnims?.getOrNull(0)?.takeIf { it.isNotEmpty() } ?: chosenPetAnim
+    val guestAnim = shared?.petAnims?.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: "idle"
+    val hostOutfit = shared?.petOutfits?.getOrNull(0) ?: chosenPetOutfit
+    val guestOutfit = shared?.petOutfits?.getOrNull(1) ?: ""
     val guestNick = shared?.players?.getOrNull(1)?.takeIf { it.isNotEmpty() }
     val hostNick = shared?.players?.getOrNull(0)?.takeIf { it.isNotEmpty() } ?: nick
     val guestPresent = shared != null && guestNick != null
-    val stages = remember(shared?.key, myRole, hostPetId, guestPetId, chosenPet, guestPresent) {
+    val stages = remember(
+        shared?.key, myRole, hostPetId, guestPetId, chosenPet, guestPresent,
+        hostAnim, guestAnim, hostOutfit, guestOutfit, chosenPetAnim, chosenPetOutfit
+    ) {
         when {
             guestPetId != null -> listOf(
-                // хозяин — крупно по центру чуть левее, гость — рядом справа
-                StagePet(PetKind.byId(hostPetId), x = 0.10f, scale = 0.95f),
-                StagePet(PetKind.byId(guestPetId), x = 0.30f, scale = 0.5f)
+                // хозяин — по центру чуть левее, гость — рядом справа (уменьшенные)
+                StagePet(
+                    PetKind.byId(hostPetId), x = 0.12f, scale = 0.74f,
+                    anim = hostAnim, outfit = hostOutfit
+                ),
+                StagePet(
+                    PetKind.byId(guestPetId), x = 0.34f, scale = 0.40f,
+                    anim = guestAnim, outfit = guestOutfit
+                )
             )
-            else -> listOf(StagePet(PetKind.byId(if (myRole == 1) hostPetId else chosenPet), x = 0.10f, scale = 0.95f))
+            else -> listOf(
+                StagePet(
+                    PetKind.byId(if (myRole == 1) hostPetId else chosenPet), x = 0.12f, scale = 0.74f,
+                    anim = if (myRole == 1) hostAnim else chosenPetAnim,
+                    outfit = if (myRole == 1) hostOutfit else chosenPetOutfit
+                )
+            )
         }
     }
 
@@ -150,14 +178,15 @@ fun HubScreen(vm: DuoViewModel) {
             }
             if (key.isEmpty()) { err = "Не удалось создать комнату"; return@launch }
             runCatching { vm.friends.inviteFriend(f.uid, key, nick, myPhoto) }
-                .onFailure { err = "Не удалось пригласить" }
+                .onSuccess { err = "Приглашение отправлено" }
+                .onFailure { err = it.message ?: "Не удалось пригласить" }
         }
     }
 
     fun join(inv: InviteItem) {
         err = ""
         vm.controller.acceptInvite(inv.roomKey, nick)
-        vm.screen.value = DuoScreen.Menu
+        vm.go(DuoScreen.Menu)
         scope.launch {
             runCatching { vm.friends.dismissInvite(inv.from) }
         }
@@ -172,7 +201,7 @@ fun HubScreen(vm: DuoViewModel) {
         val mode = shared?.selectedMode?.let { id -> Mode.entries.firstOrNull { it.id == id } } ?: chosenMode
         if (mode == null) {
             vm.modeSelectReturn.value = DuoScreen.Menu
-            vm.screen.value = DuoScreen.SelectMode
+            vm.go(DuoScreen.SelectMode)
             return
         }
         vm.controller.selectMode(mode)
@@ -214,18 +243,21 @@ fun HubScreen(vm: DuoViewModel) {
                 modifier = Modifier
                     .width(76.dp)
                     .fillMaxHeight()
+                    .verticalScroll(rememberScrollState())
                     .duoGlass(RoundedCornerShape(20.dp), DuoGlassPanelStyle)
                     .border(1.dp, panelBorder, RoundedCornerShape(20.dp))
                     .padding(vertical = 6.dp, horizontal = 5.dp),
                 verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
-                LobbyRailItem(Icons.Filled.PlayArrow, "Играть") { vm.screen.value = DuoScreen.Home }
-                LobbyRailItem(Icons.Filled.Person, "Профиль") { vm.screen.value = DuoScreen.Profile }
-                LobbyRailItem(Icons.Filled.People, "Друзья") { vm.screen.value = DuoScreen.Friends }
-                LobbyRailItem(Icons.Filled.Email, "Запросы") { vm.screen.value = DuoScreen.Requests }
-                LobbyRailItem(Icons.Filled.Groups, "Лобби", selected = true) { vm.screen.value = DuoScreen.Menu }
-                LobbyRailItem(Icons.Outlined.ChatBubbleOutline, "Чат") { vm.screen.value = DuoScreen.Chat }
-                LobbyRailItem(Icons.Filled.Settings, "Настройка") { vm.screen.value = DuoScreen.Settings }
+                LobbyRailItem(Icons.Filled.PlayArrow, "Играть") { vm.go(DuoScreen.Home) }
+                LobbyRailItem(Icons.Filled.Person, "Профиль") { vm.go(DuoScreen.Profile) }
+                LobbyRailItem(Icons.Filled.People, "Друзья") { vm.go(DuoScreen.Friends) }
+                LobbyRailItem(Icons.Filled.Email, "Запросы") { vm.go(DuoScreen.Requests) }
+                LobbyRailItem(Icons.Filled.Groups, "Лобби", selected = true) { vm.go(DuoScreen.Menu) }
+                LobbyRailItem(Icons.Outlined.ChatBubbleOutline, "Чат") { vm.go(DuoScreen.Chat) }
+                LobbyRailItem(Icons.Filled.Checkroom, "Гардероб") { vm.go(DuoScreen.Wardrobe) }
+                LobbyRailItem(Icons.Filled.Settings, "Настройка") { vm.go(DuoScreen.Settings) }
+                LobbyRailItem(Icons.Filled.ExitToApp, "Выход") { vm.exitApp(ctx) }
             }
             Spacer(Modifier.width(10.dp))
 
@@ -296,7 +328,7 @@ fun HubScreen(vm: DuoViewModel) {
                             .fillMaxWidth()
                             .duoGlass(RoundedCornerShape(11.dp), DuoGlassChipStyle)
                             .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(11.dp))
-                            .clickable { vm.screen.value = DuoScreen.Friends }
+                            .clickable { vm.go(DuoScreen.Friends) }
                             .padding(vertical = 7.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -408,7 +440,7 @@ fun HubScreen(vm: DuoViewModel) {
                         .border(1.dp, panelBorder, RoundedCornerShape(14.dp))
                         .clickable {
                             vm.modeSelectReturn.value = DuoScreen.Menu
-                            vm.screen.value = DuoScreen.SelectMode
+                            vm.go(DuoScreen.SelectMode)
                         }
                         .padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {

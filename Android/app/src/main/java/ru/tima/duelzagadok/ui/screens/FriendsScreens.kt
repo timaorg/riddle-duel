@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Checkroom
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Person
@@ -143,7 +144,7 @@ fun FriendsScreen(
                                 runCatching {
                                     friends.inviteFriend(f.uid, key, profile?.nick ?: account.displayName(), account.photo())
                                 }.onSuccess { error = "Приглашение отправлено в комнату $key"; onInvited(f.uid) }
-                                    .onFailure { error = "Не удалось пригласить" }
+                                    .onFailure { error = it.message ?: "Не удалось пригласить" }
                             }
                         }
                         GhostButton("Чат") { onOpenChat(f) }
@@ -262,6 +263,7 @@ fun ChatScreen(
             RailItem(Icons.Filled.People, "Друзья") { onNavigate(DuoScreen.Friends) }
             RailItem(Icons.Filled.Email, "Запросы") { onNavigate(DuoScreen.Requests) }
             RailItem(Icons.Filled.Groups, "Лобби") { onNavigate(DuoScreen.Menu) }
+            RailItem(Icons.Filled.Checkroom, "Гардероб") { onNavigate(DuoScreen.Wardrobe) }
             RailItem(Icons.Outlined.ChatBubbleOutline, "Чат", selected = true) { }
             RailItem(Icons.Filled.Settings, "Настройка") { onNavigate(DuoScreen.Settings) }
         }

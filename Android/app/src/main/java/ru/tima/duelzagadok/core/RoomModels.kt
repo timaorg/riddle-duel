@@ -17,6 +17,8 @@ data class SharedRoom(
     val modeRoomIds: Map<String, String> = emptyMap(),
     val players: List<String?> = listOf(null, null),
     val pets: List<String?> = listOf(null, null),
+    val petAnims: List<String?> = listOf(null, null),
+    val petOutfits: List<String?> = listOf(null, null),
     val selectedMode: String? = null,
     val modeBy: String? = null,
     val modeSeq: Int = 0,

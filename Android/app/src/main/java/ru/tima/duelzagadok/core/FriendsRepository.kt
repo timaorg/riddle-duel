@@ -267,19 +267,27 @@ class FriendsRepository(private val context: Context) {
         db.collection("invites").document(me).collection("items").document(fromUid).delete().await()
     }
 
-    /** Приглашение друга в комнату. */
+    /**
+     * Приглашение друга в комнату.
+     * Правила Firestore разрешают только create для invites/{uid}/items/{from},
+     * поэтому повторное приглашение тому же другу (документ уже существует)
+     * сначала удаляем, а потом создаём заново — иначе «Не удалось пригласить».
+     */
     suspend fun inviteFriend(friendUid: String, roomKey: String, myNick: String, myPhoto: String) {
         val me = uid
-        if (me.isEmpty() || roomKey.isEmpty()) return
-        db.collection("invites").document(friendUid).collection("items").document(me)
-            .set(
-                mapOf(
-                    "from" to me,
-                    "fromNick" to myNick.ifEmpty { "Игрок" },
-                    "fromPhoto" to myPhoto,
-                    "roomKey" to roomKey,
-                    "ts" to System.currentTimeMillis()
-                )
-            ).await()
+        if (me.isEmpty()) error("Сначала войдите в аккаунт")
+        if (roomKey.isEmpty()) error("Комната ещё не создана")
+        val doc = db.collection("invites").document(friendUid).collection("items").document(me)
+        // Документ мог остаться от прошлого приглашения — update правилами запрещён.
+        runCatching { doc.delete().await() }
+        doc.set(
+            mapOf(
+                "from" to me,
+                "fromNick" to myNick.ifEmpty { "Игрок" },
+                "fromPhoto" to myPhoto,
+                "roomKey" to roomKey,
+                "ts" to System.currentTimeMillis()
+            )
+        ).await()
     }
 }

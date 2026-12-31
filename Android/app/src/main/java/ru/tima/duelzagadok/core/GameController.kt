@@ -75,6 +75,8 @@ class GameController(
     var selectedMenuMode: Mode = Mode.Riddle
     val chosenMode = MutableStateFlow<Mode?>(null)
     val chosenPet = MutableStateFlow(store.chosenPet())
+    val chosenPetAnim = MutableStateFlow(store.petAnim())
+    val chosenPetOutfit = MutableStateFlow(store.petOutfit())
     var pendingDuration: Int = 20
     var pendingLevel: String = "easy"
     var lastLaunchedModeSeq: Int = 0
@@ -114,6 +116,37 @@ class GameController(
     }
 
     fun isHost(): Boolean = myRole.value != 1
+
+    /** Выбор анимации питомца: локально + синхронизация в комнату. */
+    fun choosePetAnim(anim: String) {
+        val clean = anim.ifEmpty { "idle" }
+        chosenPetAnim.value = clean
+        store.savePetAnim(clean)
+        val s = shared.value ?: return
+        if (!isHost()) {
+            socket.sendIntent("setPetAnim", buildJsonObject { put("anim", clean) })
+            return
+        }
+        val arr = s.petAnims.toMutableList()
+        while (arr.size < 2) arr.add(null)
+        arr[0] = clean
+        saveShared(s.copy(petAnims = arr))
+    }
+
+    /** Выбор наряда питомца: локально + синхронизация в комнату. */
+    fun choosePetOutfit(outfit: String) {
+        chosenPetOutfit.value = outfit
+        store.savePetOutfit(outfit)
+        val s = shared.value ?: return
+        if (!isHost()) {
+            socket.sendIntent("setPetOutfit", buildJsonObject { put("outfit", outfit) })
+            return
+        }
+        val arr = s.petOutfits.toMutableList()
+        while (arr.size < 2) arr.add(null)
+        arr[0] = outfit
+        saveShared(s.copy(petOutfits = arr))
+    }
 
     /** Выбор питомца игроком: сохраняем локально и отдаём в общую комнату. */
     fun choosePet(id: String) {
@@ -202,6 +235,8 @@ class GameController(
             ),
             players = listOf(myNick.value, null),
             pets = listOf(chosenPet.value.ifEmpty { "panda" }, null),
+            petAnims = listOf(chosenPetAnim.value.ifEmpty { "idle" }, null),
+            petOutfits = listOf(chosenPetOutfit.value, null),
             selectedMode = if (launchRiddle) "riddle" else null,
             modeBy = if (launchRiddle) myNick.value else null,
             modeSeq = if (launchRiddle) 1 else 0,
@@ -1481,6 +1516,24 @@ class GameController(
                         saveShared(s.copy(pets = pets))
                     }
                 }
+                "setPetAnim" -> {
+                    val s = shared.value
+                    if (s != null) {
+                        val arr = s.petAnims.toMutableList()
+                        while (arr.size < 2) arr.add(null)
+                        arr[1] = data.str("anim").ifEmpty { "idle" }
+                        saveShared(s.copy(petAnims = arr))
+                    }
+                }
+                "setPetOutfit" -> {
+                    val s = shared.value
+                    if (s != null) {
+                        val arr = s.petOutfits.toMutableList()
+                        while (arr.size < 2) arr.add(null)
+                        arr[1] = data.str("outfit")
+                        saveShared(s.copy(petOutfits = arr))
+                    }
+                }
                 "leaveToMenu" -> {
                     // Гость вышел из режима: хост тоже завершает сессию.
                     pendingEndSession = true
@@ -1550,14 +1603,14 @@ class GameController(
 
     fun dismissOverlay() { overlay.value = null }
 
-    fun leaveToMenu() {
+    fun leaveToMenu(emit: Boolean = true) {
         // Гость сообщает хосту, что вышел: сессия у обоих завершается,
         // возврат в этот режим возможен только по новой сессии.
         if (!isHost()) {
             runCatching { socket.sendIntent("leaveToMenu") }
         }
         endSession()
-        emitEvent("screenHome")
+        if (emit) emitEvent("screenHome")
     }
 
     /** Уровень и таймер в «Загадках»: хозяин меняет у себя, гость шлёт намерение. */

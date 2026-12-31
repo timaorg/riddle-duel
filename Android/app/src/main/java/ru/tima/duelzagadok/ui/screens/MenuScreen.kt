@@ -119,21 +119,21 @@ fun MenuScreen(vm: DuoViewModel) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                GhostButton("←") { vm.screen.value = DuoScreen.Home }
+                GhostButton("←") { vm.go(DuoScreen.Home) }
                 Text("Выбор режима", fontSize = 22.sp, fontWeight = FontWeight.Black, color = DuoColors.Text)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                GhostButton("Профиль") { vm.screen.value = DuoScreen.Profile }
-                GhostButton("Друзья") { vm.screen.value = DuoScreen.Friends }
+                GhostButton("Профиль") { vm.go(DuoScreen.Profile) }
+                GhostButton("Друзья") { vm.go(DuoScreen.Friends) }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            GhostButton("Запросы") { vm.screen.value = DuoScreen.Requests }
-            GhostButton("Чат") { vm.screen.value = DuoScreen.Chat }
-            GhostButton("Настройка") { vm.screen.value = DuoScreen.Settings }
+            GhostButton("Запросы") { vm.go(DuoScreen.Requests) }
+            GhostButton("Чат") { vm.go(DuoScreen.Chat) }
+            GhostButton("Настройка") { vm.go(DuoScreen.Settings) }
         }
         if (user == null) {
-            AccentButton("Войти или создать аккаунт", Modifier.fillMaxWidth()) { vm.screen.value = DuoScreen.Auth }
+            AccentButton("Войти или создать аккаунт", Modifier.fillMaxWidth()) { vm.go(DuoScreen.Auth) }
         } else {
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -227,7 +227,7 @@ fun MenuScreen(vm: DuoViewModel) {
                             Text("${inv.fromNick} приглашает в ${inv.roomKey}", color = DuoColors.Text, modifier = Modifier.weight(1f), fontSize = 13.sp)
                             AccentButton("Подключиться") {
                                 vm.controller.acceptInvite(inv.roomKey, nick.ifEmpty { profile?.nick.orEmpty() })
-                                vm.screen.value = DuoScreen.Menu
+                                vm.go(DuoScreen.Menu)
                             }
                         }
                     }
@@ -298,7 +298,7 @@ fun MenuScreen(vm: DuoViewModel) {
                                     runCatching {
                                         vm.friends.inviteFriend(f.uid, key, profile?.nick ?: vm.account.displayName(), vm.account.photo())
                                     }.onSuccess { err = "Приглашение отправлено в комнату $key" }
-                                        .onFailure { err = "Не удалось пригласить" }
+                                        .onFailure { err = it.message ?: "Не удалось пригласить" }
                                 }
                             }
                         }

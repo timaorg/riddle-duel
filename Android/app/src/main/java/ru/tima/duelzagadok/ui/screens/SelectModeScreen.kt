@@ -50,7 +50,7 @@ fun SelectModeScreen(vm: DuoViewModel) {
     val chosen by vm.controller.chosenMode.collectAsState()
     var selected by remember { mutableStateOf(chosen ?: Mode.Riddle) }
     val metas = modeMetas.take(5)
-    fun close() { vm.screen.value = vm.modeSelectReturn.value }
+    fun close() { if (!vm.back()) vm.rootTo(vm.modeSelectReturn.value) }
 
     Box(modifier = Modifier.fillMaxSize().padding(14.dp)) {
         Column(modifier = Modifier.fillMaxSize()) {

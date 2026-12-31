@@ -44,14 +44,27 @@ enum class PetKind(
  * x — смещение по X в долях половины ширины экрана (0 — центр, 1 — правый край),
  * scale — высота относительно базовой (1.0 ≈ 1.9 юнита).
  */
-data class StagePet(val kind: PetKind, val x: Float = 0f, val scale: Float = 1f)
+data class StagePet(
+    val kind: PetKind,
+    val x: Float = 0f,
+    val scale: Float = 1f,
+    /** Анимация покоя: idle/dance/waltz/lezginka/somersault/sleep. */
+    val anim: String = "idle",
+    /** Наряд: ""/hat/cap/glasses/scarf. */
+    val outfit: String = ""
+)
 
 /** Танцующий 3D-питомец в главном меню. */
 @Composable
-fun HubPet(kind: PetKind, modifier: Modifier = Modifier) {
+fun HubPet(
+    kind: PetKind,
+    anim: String = "idle",
+    outfit: String = "",
+    modifier: Modifier = Modifier
+) {
     Box(modifier = modifier) {
         Pet3DView(
-            stage = listOf(StagePet(kind, scale = 0.85f)),
+            stage = listOf(StagePet(kind, scale = 0.85f, anim = anim, outfit = outfit)),
             modifier = Modifier.fillMaxSize()
         )
     }

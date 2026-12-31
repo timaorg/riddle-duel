@@ -57,6 +57,8 @@ class RoomStore(context: Context) {
         fun watchKey(key: String) = "mode:watch:v1:room:$key"
         const val CHOSEN_MODE = "duel_chosen_mode"
         const val CHOSEN_PET = "duel_chosen_pet"
+        const val PET_ANIM = "duel_pet_anim"
+        const val PET_OUTFIT = "duel_pet_outfit"
         const val SESSION_ROOM = "duel_session_room"
         const val LAST_NICK = "duel_last_nick"
         const val BANNED_ROOMS = "duel_banned_rooms"
@@ -74,6 +76,20 @@ class RoomStore(context: Context) {
 
     fun saveChosenPet(id: String) {
         prefs.edit().putString(CHOSEN_PET, id).apply()
+    }
+
+    /** Выбранная анимация питомца (idle/dance/waltz/lezginka/somersault/sleep). */
+    fun petAnim(): String = prefs.getString(PET_ANIM, "idle") ?: "idle"
+
+    fun savePetAnim(anim: String) {
+        prefs.edit().putString(PET_ANIM, anim).apply()
+    }
+
+    /** Выбранный наряд питомца ("" — без наряда). */
+    fun petOutfit(): String = prefs.getString(PET_OUTFIT, "") ?: ""
+
+    fun savePetOutfit(outfit: String) {
+        prefs.edit().putString(PET_OUTFIT, outfit).apply()
     }
 
     fun saveSession(key: String, role: Int, nick: String) {
