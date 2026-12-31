@@ -118,11 +118,20 @@ class GameController(
     }
 
     private var roleRetries = 0
+    private var hostSeen = true
+    private var hostSignalJob: Job? = null
     private var actingRole: Int? = null
     private fun actorRole(): Int = actingRole ?: myRole.value
 
     private fun actorNick(): String {
         val sharedRoom = shared.value
+        // Если хост применяет намерение гостя, подпись должна быть ником гостя,
+        // а не хоста (в веб-версии для этого есть actorNick()).
+        if (actingRole != null && actingRole != myRole.value) {
+            val p = sharedRoom?.players?.getOrNull(actingRole)
+            if (!p.isNullOrEmpty()) return p
+            return if (actingRole == 1) "Игрок 2" else "Игрок 1"
+        }
         return myNick.value.ifEmpty {
             if (actorRole() == 1) (sharedRoom?.players?.getOrNull(1) ?: "Игрок 2") else "Игрок 1"
         }
@@ -177,8 +186,17 @@ class GameController(
         lastLaunchedModeSeq = 0
         myRole.value = 1
         wsError.value = ""
+        hostSeen = false
         connectSocket(clean, 1)
         store.saveSession(clean, 1, myNick.value)
+        hostSignalJob?.cancel()
+        hostSignalJob = scope.launch {
+            delay(20000)
+            if (!hostSeen && sharedKey == clean && myRole.value == 1) {
+                wsError.value = "Не удалось подключиться. Проверьте ключ и что хост не вышел из комнаты."
+                leaveRoom()
+            }
+        }
     }
 
     private fun connectSocket(key: String, role: Int) {
@@ -186,6 +204,8 @@ class GameController(
     }
 
     fun leaveRoom() {
+        hostSignalJob?.cancel()
+        hostSeen = true
         val k = sharedKey
         if (k.isNotEmpty()) {
             val s = shared.value
@@ -1215,6 +1235,8 @@ class GameController(
 
     private fun applyRemoteShared(obj: JsonObject) {
         val room = decodeShared(obj) ?: return
+        hostSeen = true
+        hostSignalJob?.cancel()
         val prev = shared.value
         val merged = if (prev != null && prev.key == room.key) {
             room.copy(modeRoomIds = prev.modeRoomIds + room.modeRoomIds)
