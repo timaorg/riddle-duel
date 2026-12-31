@@ -319,6 +319,7 @@ class GameController(
         lastLaunchedModeSeq = updated.modeSeq
         launchMode(mode)
         socket.sendNav(screenForMode(mode))
+        emitEvent(screenForMode(mode))
     }
 
     fun launchMode(mode: Mode) {
@@ -398,6 +399,7 @@ class GameController(
         }
         riddle.value = room
         if (!isHost()) lastRiddleResultSeen = room?.lastResult?.seq ?: 0
+        if (room?.paused == true) resumeActiveGame()
         startTicker()
         emitEvent("screenGame")
     }
@@ -672,6 +674,18 @@ class GameController(
             if (p != null) { room = room.copy(players = p); saveCheckers(room) }
         }
         checkers.value = room
+        if (room != null && !isHost()) {
+            val mySide = if (myRole.value == 1) "b" else "w"
+            val locked = room.lockedCaptureFrom
+            if (locked != null && room.turn == mySide) {
+                val board = toLogicBoard(room)
+                val cont = CheckersLogic.findCapturesForPiece(board, locked[0], locked[1])
+                if (cont.isNotEmpty()) {
+                    checkersSelected.value = listOf(locked[0], locked[1])
+                    checkersTargets.value = cont.map { listOf(it.to.r, it.to.c) }
+                }
+            }
+        }
         emitEvent("screenCheckers")
     }
 
@@ -1221,6 +1235,19 @@ class GameController(
         val merged = room.copy(players = mergePlayers(checkers.value?.players, room.players))
         checkers.value = merged
         store.saveCheckers(merged)
+        // Гость после серии взятий восстанавливает выделение захваченной шашки.
+        if (!isHost()) {
+            val mySide = if (myRole.value == 1) "b" else "w"
+            val locked = merged.lockedCaptureFrom
+            if (locked != null && merged.turn == mySide) {
+                val board = toLogicBoard(merged)
+                val cont = CheckersLogic.findCapturesForPiece(board, locked[0], locked[1])
+                if (cont.isNotEmpty()) {
+                    checkersSelected.value = listOf(locked[0], locked[1])
+                    checkersTargets.value = cont.map { listOf(it.to.r, it.to.c) }
+                }
+            }
+        }
     }
 
     private fun applyRemoteWords(obj: JsonObject) {
@@ -1268,7 +1295,11 @@ class GameController(
                 "riddleNew" -> riddleHostNew()
                 "riddleRematch" -> riddleRematch()
                 "selectMode" -> selectMode(Mode.entries.firstOrNull { it.id == data.str("mode") } ?: Mode.Riddle)
-                "leaveToMenu" -> { pauseActiveGame(); emitEvent("hostMenu") }
+                "leaveToMenu" -> {
+                    pauseActiveGame()
+                    socket.sendNav("screenMenu")
+                    emitEvent("screenMenu")
+                }
                 "chkMove" -> {
                     val from = (data["from"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content?.toIntOrNull() }
                     hostCheckersMove(data.int("r"), data.int("c"), from)
