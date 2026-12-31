@@ -352,19 +352,19 @@ private fun RailItem(
             .background(if (selected) Color(0x443B5BD6) else Color.Transparent)
             .border(if (selected) 1.dp else 0.dp, if (selected) Color(0x669AA8FF) else Color.Transparent, RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = 4.dp),
+            .padding(vertical = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(
             imageVector = icon,
             contentDescription = label,
             tint = if (selected) Color(0xFFDDE3FF) else Color(0xFFB9BFD9),
-            modifier = Modifier.size(22.dp)
+            modifier = Modifier.size(20.dp)
         )
         Text(
             label,
             color = if (selected) Color(0xFFE8ECFF) else Color(0xFFB9BFD9),
-            fontSize = 9.sp,
+            fontSize = 8.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
             maxLines = 1
         )
