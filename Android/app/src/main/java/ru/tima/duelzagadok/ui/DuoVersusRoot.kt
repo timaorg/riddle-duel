@@ -56,7 +56,9 @@ fun DuoVersusRoot() {
     val hazeState = rememberDuoHazeState()
 
     BackHandler(enabled = !showSplash && screen != DuoScreen.Home) {
-        if (screen == DuoScreen.Menu) {
+        if (screen == DuoScreen.SelectMode) {
+            vm.screen.value = vm.modeSelectReturn.value
+        } else if (screen == DuoScreen.Menu) {
             vm.screen.value = DuoScreen.Home
         } else {
             val isMode = screen == DuoScreen.Game || screen == DuoScreen.Words ||

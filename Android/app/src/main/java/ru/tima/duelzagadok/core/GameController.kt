@@ -74,6 +74,7 @@ class GameController(
 
     var selectedMenuMode: Mode = Mode.Riddle
     val chosenMode = MutableStateFlow<Mode?>(null)
+    val chosenPet = MutableStateFlow(store.chosenPet())
     var pendingDuration: Int = 20
     var pendingLevel: String = "easy"
     var lastLaunchedModeSeq: Int = 0
@@ -113,6 +114,44 @@ class GameController(
     }
 
     fun isHost(): Boolean = myRole.value != 1
+
+    /** Выбор питомца игроком: сохраняем локально и отдаём в общую комнату. */
+    fun choosePet(id: String) {
+        val clean = id.ifEmpty { "panda" }
+        chosenPet.value = clean
+        store.saveChosenPet(clean)
+        val s = shared.value
+        if (s != null) {
+            val idx = if (myRole.value == 1) 1 else 0
+            if (!isHost()) {
+                socket.sendIntent("setPet", buildJsonObject { put("pet", clean) })
+                return
+            }
+            val pets = s.pets.toMutableList()
+            while (pets.size < 2) pets.add(null)
+            pets[idx] = clean
+            saveShared(s.copy(pets = pets))
+        }
+    }
+
+    /** Выбор режима в лобби без запуска матча: просто фиксируем режим комнаты. */
+    fun setRoomMode(mode: Mode) {
+        chooseMode(mode)
+        val s = shared.value ?: return
+        if (!isHost()) {
+            socket.sendIntent("setMode", buildJsonObject { put("mode", mode.id) })
+            return
+        }
+        if (s.selectedMode != mode.id) {
+            saveShared(s.copy(selectedMode = mode.id, modeBy = myNick.value.ifEmpty { "Игрок" }))
+        }
+    }
+
+    /** Питомец игрока по его роли в комнате (для отображения в лобби). */
+    suspend fun petIdForRole(role: Int): String {
+        val s = shared.value ?: return chosenPet.value
+        return s.pets.getOrNull(role)?.takeIf { it.isNotEmpty() } ?: chosenPet.value
+    }
 
     fun preferredNick(fallback: String = "Игрок"): String =
         myNick.value.ifEmpty { fallback }
@@ -162,6 +201,7 @@ class GameController(
                 "watch" to makeDistinctRoomId("WCH")
             ),
             players = listOf(myNick.value, null),
+            pets = listOf(chosenPet.value.ifEmpty { "panda" }, null),
             selectedMode = if (launchRiddle) "riddle" else null,
             modeBy = if (launchRiddle) myNick.value else null,
             modeSeq = if (launchRiddle) 1 else 0,
@@ -295,7 +335,8 @@ class GameController(
     private fun sendHello() {
         val extra = mapOf(
             "nick" to JsonPrimitive(myNick.value.ifEmpty { "Игрок" }),
-            "role" to JsonPrimitive(myRole.value)
+            "role" to JsonPrimitive(myRole.value),
+            "pet" to JsonPrimitive(chosenPet.value.ifEmpty { "panda" })
         )
         socket.sendState("hello", extra)
         if (isHost()) announceRoomState()
@@ -1244,7 +1285,11 @@ class GameController(
                 val fresh = s.players.toMutableList()
                 while (fresh.size < 2) fresh.add(null)
                 fresh[if (role == 1) 1 else 0] = nick
-                saveShared(s.copy(players = fresh))
+                val petFresh = s.pets.toMutableList()
+                while (petFresh.size < 2) petFresh.add(null)
+                val petId = payload.str("pet")
+                if (petId.isNotEmpty()) petFresh[if (role == 1) 1 else 0] = petId
+                saveShared(s.copy(players = fresh, pets = petFresh))
             }
             if (isHost()) {
                 syncPlayersToRooms()
@@ -1398,6 +1443,25 @@ class GameController(
                 "riddleNew" -> riddleHostNew()
                 "riddleRematch" -> riddleRematch()
                 "selectMode" -> selectMode(Mode.entries.firstOrNull { it.id == data.str("mode") } ?: Mode.Riddle)
+                "setMode" -> {
+                    val m = Mode.entries.firstOrNull { it.id == data.str("mode") }
+                    if (m != null) {
+                        val s = shared.value
+                        if (s != null && s.selectedMode != m.id) {
+                            saveShared(s.copy(selectedMode = m.id, modeBy = actorNick()))
+                        }
+                    }
+                }
+                "setPet" -> {
+                    val s = shared.value
+                    if (s != null) {
+                        val id = data.str("pet").ifEmpty { "panda" }
+                        val pets = s.pets.toMutableList()
+                        while (pets.size < 2) pets.add(null)
+                        pets[1] = id
+                        saveShared(s.copy(pets = pets))
+                    }
+                }
                 "leaveToMenu" -> {
                     // Гость вернулся в меню: хост остаётся в комнате, но уведомляет его.
                     socket.sendNav("screenMenu")

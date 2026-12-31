@@ -49,7 +49,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import ru.tima.duelzagadok.core.FriendItem
+import ru.tima.duelzagadok.core.InviteItem
+import ru.tima.duelzagadok.ui.AccentButton
 import ru.tima.duelzagadok.ui.DuoScreen
 import ru.tima.duelzagadok.ui.DuoGlassChipStyle
 import ru.tima.duelzagadok.ui.DuoGlassPanelStyle
@@ -72,25 +76,20 @@ fun HomeHubScreen(vm: DuoViewModel) {
     val user by vm.account.user.collectAsState()
     val profile by vm.account.profile.collectAsState()
     var friends by remember { mutableStateOf<List<FriendItem>>(emptyList()) }
-    var petIndex by remember { mutableStateOf(0) }
+    var invites by remember { mutableStateOf<List<InviteItem>>(emptyList()) }
+    val scope = rememberCoroutineScope()
     val chosenMode by vm.controller.chosenMode.collectAsState()
+    val chosenPet by vm.controller.chosenPet.collectAsState()
     var lastTapAt by remember { mutableStateOf(0L) }
-    // 3D-модели питомцев: пока есть только панда. Остальные (Кот/Лис/Робот)
-    // подключатся, когда пользователь пришлёт их GLB-модели.
-    val availablePets = remember { listOf(PetKind.Panda) }
-    var angryTick by remember { mutableStateOf(0) }
-    var showAngry by remember { mutableStateOf(false) }
-    LaunchedEffect(angryTick) {
-        if (angryTick > 0) {
-            showAngry = true
-            kotlinx.coroutines.delay(1400)
-            showAngry = false
-        }
-    }
+    val pet = remember(chosenPet) { PetKind.byId(chosenPet) }
 
     LaunchedEffect(user?.uid) {
-        if (user == null) { friends = emptyList(); return@LaunchedEffect }
+        if (user == null) { friends = emptyList(); invites = emptyList(); return@LaunchedEffect }
         vm.friends.friendsFlow().collectLatest { friends = it }
+    }
+    LaunchedEffect(user?.uid) {
+        if (user == null) return@LaunchedEffect
+        vm.friends.invitesFlow().collectLatest { invites = it }
     }
 
     val nick = profile?.nick?.ifEmpty { null } ?: user?.displayName ?: vm.store.lastNick().ifEmpty { "Гость" }
@@ -98,29 +97,49 @@ fun HomeHubScreen(vm: DuoViewModel) {
         ?: user?.email?.substringBefore("@") ?: "войдите в аккаунт"
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Панда — по центру всего экрана, за панелями.
-        // 1 тап — реакция и смена анимации; 2 тапа за 1.5 с — смена питомца.
+        // Питомец — по центру всего экрана, за панелями.
+        // 1 тап — реакция (шаг назад, злость) и смена танца;
+        // 2 тапа за 1.5 с — переключение на следующего питомца.
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            val kind = availablePets[petIndex % availablePets.size]
             HubPet(
-                kind = kind,
-                angry = showAngry,
+                kind = pet,
                 modifier = Modifier
-                    .size(300.dp)
-                    .pointerInput(Unit) {
+                    .size(320.dp)
+                    .pointerInput(pet) {
                         detectTapGestures {
                             val now = System.currentTimeMillis()
                             if (now - lastTapAt <= 1500L) {
-                                if (availablePets.size > 1) petIndex++
                                 lastTapAt = 0L
+                                val next = PetKind.entries[(pet.ordinal + 1) % PetKind.entries.size]
+                                vm.controller.choosePet(next.id)
                             } else {
                                 lastTapAt = now
-                                angryTick++
-                                pandaPetTap()
+                                petTap()
                             }
                         }
                     }
             )
+        }
+
+        if (invites.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 10.dp)
+                    .duoGlass(RoundedCornerShape(12.dp), DuoGlassChipStyle)
+                    .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val inv = invites.first()
+                Text("${inv.fromNick} приглашает в лобби", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                AccentButton("Войти") {
+                    vm.controller.acceptInvite(inv.roomKey, nick)
+                    vm.screen.value = DuoScreen.Menu
+                    scope.launch { runCatching { vm.friends.dismissInvite(inv.from) } }
+                }
+            }
         }
 
         Row(modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp)) {
@@ -196,7 +215,18 @@ fun HomeHubScreen(vm: DuoViewModel) {
                                     modifier = Modifier
                                         .duoGlass(RoundedCornerShape(9.dp), DuoGlassChipStyle)
                                         .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(9.dp))
-                                        .clickable { vm.screen.value = DuoScreen.Friends }
+                                        .clickable {
+                                            scope.launch {
+                                                var key = vm.controller.shared.value?.key.orEmpty()
+                                                if (key.isEmpty()) {
+                                                    vm.controller.createRoom(nick, chosenMode ?: Mode.Riddle, "easy", 20, launchRiddle = false)
+                                                    key = vm.controller.shared.value?.key.orEmpty()
+                                                }
+                                                val photo = profile?.photo ?: user?.photoUrl?.toString().orEmpty()
+                                                runCatching { vm.friends.inviteFriend(f.uid, key, nick, photo) }
+                                                vm.screen.value = DuoScreen.Menu
+                                            }
+                                        }
                                         .padding(horizontal = 7.dp, vertical = 4.dp)
                                 ) {
                                     Text("Пригл.", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
@@ -234,7 +264,10 @@ fun HomeHubScreen(vm: DuoViewModel) {
                             .clip(RoundedCornerShape(12.dp))
                             .background(Color(0xB3101226))
                             .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(12.dp))
-                            .clickable { vm.screen.value = DuoScreen.SelectMode },
+                            .clickable {
+                                vm.modeSelectReturn.value = DuoScreen.Home
+                                vm.screen.value = DuoScreen.SelectMode
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -256,6 +289,7 @@ fun HomeHubScreen(vm: DuoViewModel) {
                             .clickable {
                                 val mode = chosenMode
                                 if (mode == null) {
+                                    vm.modeSelectReturn.value = DuoScreen.Home
                                     vm.screen.value = DuoScreen.SelectMode
                                 } else {
                                     // Второй тап: создаём комнату и запускаем матч в выбранном режиме.

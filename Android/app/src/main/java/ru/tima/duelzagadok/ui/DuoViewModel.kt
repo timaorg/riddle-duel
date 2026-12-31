@@ -18,6 +18,8 @@ class DuoViewModel(app: Application) : AndroidViewModel(app) {
 
     val screen = androidx.compose.runtime.mutableStateOf(DuoScreen.Home)
     val activeChatFriend = androidx.compose.runtime.mutableStateOf<FriendItem?>(null)
+    /** Куда вернуться после окна выбора режима: главная или лобби. */
+    val modeSelectReturn = androidx.compose.runtime.mutableStateOf(DuoScreen.Home)
 
     init {
         // восстанавливаем сессию комнаты

@@ -260,6 +260,13 @@ class FriendsRepository(private val context: Context) {
         friendshipDoc(me, friendUid).delete().await()
     }
 
+    /** Убрать приглашение после входа в комнату. */
+    suspend fun dismissInvite(fromUid: String) {
+        val me = uid
+        if (me.isEmpty() || fromUid.isEmpty()) return
+        db.collection("invites").document(me).collection("items").document(fromUid).delete().await()
+    }
+
     /** Приглашение друга в комнату. */
     suspend fun inviteFriend(friendUid: String, roomKey: String, myNick: String, myPhoto: String) {
         val me = uid

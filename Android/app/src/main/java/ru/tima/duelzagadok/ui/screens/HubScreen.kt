@@ -3,21 +3,38 @@ package ru.tima.duelzagadok.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,331 +50,457 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import ru.tima.duelzagadok.core.FriendItem
+import ru.tima.duelzagadok.core.InviteItem
 import ru.tima.duelzagadok.core.Mode
 import ru.tima.duelzagadok.ui.AccentButton
-import ru.tima.duelzagadok.ui.ChatBubble
+import ru.tima.duelzagadok.ui.DuoGlassChipStyle
+import ru.tima.duelzagadok.ui.DuoGlassPanelStyle
+import ru.tima.duelzagadok.ui.DuoGlassStyle
 import ru.tima.duelzagadok.ui.DuoScreen
-import ru.tima.duelzagadok.ui.DuoTextField
 import ru.tima.duelzagadok.ui.DuoViewModel
 import ru.tima.duelzagadok.ui.ErrorText
-import ru.tima.duelzagadok.ui.GhostButton
-import ru.tima.duelzagadok.ui.HubBackground
-import ru.tima.duelzagadok.ui.ReadyGlassPanel
-import ru.tima.duelzagadok.ui.DuoGlassChipStyle
-import ru.tima.duelzagadok.ui.DuoGlassStyle
-import ru.tima.duelzagadok.ui.DuoGlassPanelStyle
 import ru.tima.duelzagadok.ui.duoGlass
-import ru.tima.duelzagadok.ui.theme.DuoColors
 
-private val hubBg = Color(0x3312182E)
-private val hubBorder = Color(0x33FFFFFF)
-private val hubAccent = Color(0xFF9FB6FF)
-private val hubGreen = Color(0xFF2ED46B)
+private val panelBorder = Color(0x33FFFFFF)
+private val hubViolet = Color(0xFF9FB6FF)
+private val lobbyGreenTop = Color(0xFF3CE873)
+private val lobbyGreenBottom = Color(0xFF19B44F)
 
+/**
+ * Лобби: слева рейл и панель друзей, в центре 3D-питомцы игроков
+ * (хозяин и гость рядом), снизу чат комнаты, справа смена режима и «ИГРАТЬ».
+ * Вход в комнату — только по приглашению, ключ нигде не показывается.
+ */
 @Composable
 fun HubScreen(vm: DuoViewModel) {
     val scope = rememberCoroutineScope()
     val user by vm.account.user.collectAsState()
     val profile by vm.account.profile.collectAsState()
     val shared by vm.controller.shared.collectAsState()
-    val connected by vm.controller.connected.collectAsState()
     val wsError by vm.controller.wsError.collectAsState()
-    var selected by remember { mutableStateOf(vm.controller.selectedMenuMode) }
-    var nick by remember { mutableStateOf("") }
-    var joinKey by remember { mutableStateOf("") }
-    var err by remember { mutableStateOf("") }
+    val chosenMode by vm.controller.chosenMode.collectAsState()
+    val chosenPet by vm.controller.chosenPet.collectAsState()
+    val myRole by vm.controller.myRole.collectAsState()
     var friends by remember { mutableStateOf<List<FriendItem>>(emptyList()) }
+    var invites by remember { mutableStateOf<List<InviteItem>>(emptyList()) }
     var roomChat by remember { mutableStateOf("") }
-    var tab by remember { mutableStateOf(0) }
+    var err by remember { mutableStateOf("") }
+    var lastTapAt by remember { mutableStateOf(0L) }
 
-    LaunchedEffect(Unit) {
-        nick = vm.controller.myNick.value.ifEmpty {
-            profile?.nick?.ifEmpty { null } ?: vm.account.displayName().ifEmpty { vm.store.lastNick() }
-        }
-    }
-    LaunchedEffect(profile) {
-        val p = profile?.nick.orEmpty()
-        if (p.isNotEmpty() && nick.isEmpty()) nick = p
-    }
+    val nick = profile?.nick?.ifEmpty { null } ?: user?.displayName ?: vm.store.lastNick().ifEmpty { "Игрок" }
+    val myPhoto = profile?.photo ?: user?.photoUrl?.toString().orEmpty()
+
     LaunchedEffect(user?.uid) {
-        if (user == null) { friends = emptyList(); return@LaunchedEffect }
+        if (user == null) { friends = emptyList(); invites = emptyList(); return@LaunchedEffect }
         vm.friends.friendsFlow().collectLatest { friends = it }
     }
+    LaunchedEffect(user?.uid) {
+        if (user == null) return@LaunchedEffect
+        vm.friends.invitesFlow().collectLatest { invites = it }
+    }
 
-    val sharedRoom = shared
-    val me = vm.controller.myNick.value
+    // Вход в комнату — только по приглашению: гость уже имеет ключ комнаты.
+    // Если комнаты нет и ключа нет — хозяин сам создаёт её, чтобы приглашать.
+    LaunchedEffect(myRole, shared) {
+        if (shared == null && (myRole == 0 || vm.controller.sharedKey.isEmpty())) {
+            val n = vm.controller.myNick.value.ifEmpty { nick }
+            vm.controller.createRoom(n, chosenMode ?: Mode.Riddle, "easy", 20, launchRiddle = false)
+            vm.controller.choosePet(chosenPet.ifEmpty { "panda" })
+        }
+    }
+
+    // Гость сообщает свой питомец хосту, как только получил комнату.
+    LaunchedEffect(myRole, shared?.key) {
+        if (myRole == 1 && shared != null) {
+            vm.controller.choosePet(chosenPet.ifEmpty { "panda" })
+        }
+    }
+
+    // Питомцы на сцене: хозяин слева, гость справа. У гостя — хозяин слева,
+    // а свой питомец справа. Пока данных о втором игроке нет — один питомец.
+    val hostPetId = shared?.pets?.getOrNull(0)?.takeIf { it.isNotEmpty() } ?: chosenPet
+    val guestPetId = shared?.pets?.getOrNull(1)?.takeIf { it.isNotEmpty() }
+    val guestNick = shared?.players?.getOrNull(1)?.takeIf { it.isNotEmpty() }
+    val hostNick = shared?.players?.getOrNull(0)?.takeIf { it.isNotEmpty() } ?: nick
+    val guestPresent = shared != null && guestNick != null
+    val stages = remember(shared?.key, myRole, hostPetId, guestPetId, chosenPet, guestPresent) {
+        when {
+            guestPetId != null -> listOf(
+                // хозяин — крупно по центру чуть левее, гость — рядом справа
+                StagePet(PetKind.byId(hostPetId), x = 0.10f, scale = 0.95f),
+                StagePet(PetKind.byId(guestPetId), x = 0.30f, scale = 0.5f)
+            )
+            else -> listOf(StagePet(PetKind.byId(if (myRole == 1) hostPetId else chosenPet), x = 0.10f, scale = 0.95f))
+        }
+    }
+
+    fun invite(f: FriendItem) {
+        scope.launch {
+            err = ""
+            var key = vm.controller.shared.value?.key.orEmpty()
+            if (key.isEmpty()) {
+                vm.controller.createRoom(nick, chosenMode ?: Mode.Riddle, "easy", 20, launchRiddle = false)
+                key = vm.controller.shared.value?.key.orEmpty()
+            }
+            if (key.isEmpty()) { err = "Не удалось создать комнату"; return@launch }
+            runCatching { vm.friends.inviteFriend(f.uid, key, nick, myPhoto) }
+                .onFailure { err = "Не удалось пригласить" }
+        }
+    }
+
+    fun join(inv: InviteItem) {
+        err = ""
+        vm.controller.acceptInvite(inv.roomKey, nick)
+        vm.screen.value = DuoScreen.Menu
+        scope.launch {
+            runCatching { vm.friends.dismissInvite(inv.from) }
+        }
+    }
+
+    fun play() {
+        err = ""
+        var key = vm.controller.shared.value?.key.orEmpty()
+        if (key.isEmpty() && myRole == 0) {
+            vm.controller.createRoom(nick, chosenMode ?: Mode.Riddle, "easy", 20, launchRiddle = false)
+        }
+        val mode = shared?.selectedMode?.let { id -> Mode.entries.firstOrNull { it.id == id } } ?: chosenMode
+        if (mode == null) {
+            vm.modeSelectReturn.value = DuoScreen.Menu
+            vm.screen.value = DuoScreen.SelectMode
+            return
+        }
+        vm.controller.selectMode(mode)
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        Row(modifier = Modifier.fillMaxSize().padding(12.dp)) {
-            // ===== левый рейл =====
+        // 3D-питомцы в центре лобби, за панелями.
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Pet3DView(
+                stage = stages,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+        // Зона клика по питомцам — только центральная часть, чтобы не задевать панели.
+        // 1 тап — реакция и смена танца, 2 тапа за 1.5 с — смена своего питомца.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = 300.dp, end = 215.dp)
+                .pointerInput(chosenPet, myRole, guestPetId) {
+                    detectTapGestures {
+                        val now = System.currentTimeMillis()
+                        if (now - lastTapAt <= 1500L) {
+                            lastTapAt = 0L
+                            val next = PetKind.entries[(PetKind.byId(chosenPet).ordinal + 1) % PetKind.entries.size]
+                            vm.controller.choosePet(next.id)
+                        } else {
+                            lastTapAt = now
+                            val slot = if (myRole == 1 && guestPetId != null) 1 else 0
+                            petTap(slot)
+                        }
+                    }
+                }
+        )
+
+        Row(modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp)) {
+            // ===== ЛЕВЫЙ РЕЙЛ =====
             Column(
                 modifier = Modifier
-                    .width(64.dp)
-                    .fillMaxSize()
-                    .duoGlass(RoundedCornerShape(18.dp), DuoGlassPanelStyle)
-                    .border(1.dp, hubBorder, RoundedCornerShape(18.dp))
-                    .padding(8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .width(76.dp)
+                    .fillMaxHeight()
+                    .duoGlass(RoundedCornerShape(20.dp), DuoGlassPanelStyle)
+                    .border(1.dp, panelBorder, RoundedCornerShape(20.dp))
+                    .padding(vertical = 6.dp, horizontal = 5.dp),
+                verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
-                RailButton("▶", "Играть", true) { vm.screen.value = DuoScreen.Home }
-                RailButton("👤", "Профиль", false) { vm.screen.value = DuoScreen.Profile }
-                RailButton("👥", "Друзья", false) { vm.screen.value = DuoScreen.Friends }
-                RailButton("✉", "Запросы", false) { vm.screen.value = DuoScreen.Requests }
-                RailButton("💬", "Чат", false) { vm.screen.value = DuoScreen.Chat }
-                RailButton("⚙", "Настройка", false) { vm.screen.value = DuoScreen.Settings }
+                LobbyRailItem(Icons.Filled.PlayArrow, "Играть") { vm.screen.value = DuoScreen.Home }
+                LobbyRailItem(Icons.Filled.Person, "Профиль") { vm.screen.value = DuoScreen.Profile }
+                LobbyRailItem(Icons.Filled.People, "Друзья") { vm.screen.value = DuoScreen.Friends }
+                LobbyRailItem(Icons.Filled.Email, "Запросы") { vm.screen.value = DuoScreen.Requests }
+                LobbyRailItem(Icons.Filled.Groups, "Лобби", selected = true) { vm.screen.value = DuoScreen.Menu }
+                LobbyRailItem(Icons.Outlined.ChatBubbleOutline, "Чат") { vm.screen.value = DuoScreen.Chat }
+                LobbyRailItem(Icons.Filled.Settings, "Настройка") { vm.screen.value = DuoScreen.Settings }
             }
             Spacer(Modifier.width(10.dp))
 
-            // ===== центр: карточки режимов =====
-            Column(modifier = Modifier.weight(1.55f).fillMaxSize()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text("ВЫБЕРИТЕ РЕЖИМ", color = Color.White, fontWeight = FontWeight.Black, fontSize = 16.sp, letterSpacing = 1.sp)
-                    Spacer(Modifier.weight(1f))
-                    if (sharedRoom != null) {
-                        val cnt = sharedRoom.players.count { !it.isNullOrEmpty() }
-                        PillSmall("Комната ${sharedRoom.key} · $cnt/2")
-                        GhostButton("Выйти из комнаты") {
-                            vm.controller.leaveRoom()
-                            err = "Сессия комнаты завершена"
-                        }
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val metas = modeMetas
-                    for (i in metas.indices step 2) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            ModeCard(metas[i], metas[i].mode == selected, modeInProgress(vm, metas[i].mode)) {
-                                selected = metas[i].mode
-                                vm.controller.selectedMenuMode = metas[i].mode
-                            }
-                            if (i + 1 < metas.size) {
-                                ModeCard(metas[i + 1], metas[i + 1].mode == selected, modeInProgress(vm, metas[i + 1].mode)) {
-                                    selected = metas[i + 1].mode
-                                    vm.controller.selectedMenuMode = metas[i + 1].mode
-                                }
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
+            // ===== ЛЕВАЯ ПАНЕЛЬ: ПРОФИЛЬ + ДРУЗЬЯ =====
+            Column(modifier = Modifier.width(200.dp).fillMaxHeight()) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ReadyGlassPanel(modifier = Modifier.weight(1f)) {
-                        Column {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("Комната по ключу", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                                Spacer(Modifier.weight(1f))
-                                Text(if (connected) "онлайн" else "офлайн", color = if (connected) hubGreen else DuoColors.Muted, fontSize = 10.sp)
-                            }
-                            Spacer(Modifier.height(4.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                DuoTextField(nick, { nick = it; vm.controller.setNick(it) }, "Ваш ник", Modifier.weight(1f))
-                                AccentButton("Создать") {
-                                    err = ""
-                                    if (nick.isBlank()) { err = "Введите ник"; return@AccentButton }
-                                    vm.controller.createRoom(nick, selected, "easy", 20, launchRiddle = false)
-                                    vm.controller.setSharedNick(nick)
-                                }
-                                DuoTextField(joinKey, { joinKey = it }, "Ключ", Modifier.width(110.dp))
-                                AccentButton("Войти") {
-                                    err = ""
-                                    if (joinKey.isBlank()) { err = "Введите ключ"; return@AccentButton }
-                                    vm.controller.joinRoom(joinKey, nick)
-                                }
-                            }
-                            if (sharedRoom != null) {
-                                Spacer(Modifier.height(4.dp))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Чат комнаты", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
-                                }
-                                sharedRoom.chat.takeLast(3).forEach { m -> ChatBubble(m.nick, m.text, mine = m.nick == me) }
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    DuoTextField(roomChat, { roomChat = it }, "Сообщение...", Modifier.weight(1f), onImeAction = {
-                                        vm.controller.sendRoomChat(roomChat); roomChat = ""
-                                    })
-                                    AccentButton("➤") { vm.controller.sendRoomChat(roomChat); roomChat = "" }
-                                }
-                            }
-                        }
-                    }
-                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        val continueMode = modeInProgress(vm, selected)
-                        AccentButton(
-                            if (continueMode) "ПРОДОЛЖИТЬ" else "ИГРАТЬ",
-                            Modifier.width(220.dp)
-                        ) {
-                            val key = sharedRoom?.key
-                            if (key == null) {
-                                val n = nick.ifEmpty { profile?.nick.orEmpty() }.ifEmpty { "Игрок 1" }
-                                vm.controller.createRoom(n, selected, "easy", 20, launchRiddle = selected == Mode.Riddle)
-                                if (selected != Mode.Riddle) vm.controller.selectMode(selected)
-                            } else {
-                                vm.controller.selectMode(selected)
-                            }
-                            vm.screen.value = when (selected) {
-                                Mode.Riddle -> DuoScreen.Game
-                                Mode.Checkers -> DuoScreen.Checkers
-                                Mode.Words -> DuoScreen.Words
-                                Mode.TruthOrDare -> DuoScreen.TruthOrDare
-                                Mode.Watch -> DuoScreen.Watch
-                            }
-                        }
-                        ErrorText(err.ifEmpty { wsError })
-                    }
-                }
-            }
-            Spacer(Modifier.width(10.dp))
-
-            // ===== право: профиль, друзья, чат =====
-            Column(
-                modifier = Modifier.weight(0.85f).fillMaxSize()
-                    .duoGlass(RoundedCornerShape(18.dp), DuoGlassPanelStyle)
-                    .border(1.dp, hubBorder, RoundedCornerShape(18.dp)).padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AvatarView(profile?.photo ?: user?.photoUrl?.toString().orEmpty(), 44)
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .border(1.5.dp, Color(0x66FFFFFF), RoundedCornerShape(999.dp))
+                    ) { AvatarView(myPhoto, 44) }
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(profile?.nick?.ifEmpty { null } ?: user?.displayName ?: "Гость", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Text(if (user != null) (user?.email ?: "Аккаунт") else "Войдите в аккаунт", color = DuoColors.Muted, fontSize = 11.sp)
+                        Text(nick, color = Color.White, fontWeight = FontWeight.Black, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            profile?.username?.takeIf { it.isNotEmpty() }?.let { "@$it" } ?: "в лобби",
+                            color = Color(0xFFCDD4F2), fontSize = 11.sp, maxLines = 1
+                        )
                     }
-                    if (user == null) AccentButton("Войти") { vm.screen.value = DuoScreen.Auth }
                 }
-                Row {
-                    TabButton("ДРУЗЬЯ", tab == 0) { tab = 0 }
-                    TabButton("ЧАТ КОМНАТЫ", tab == 1) { tab = 1 }
-                }
-                if (tab == 0) {
-                    Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Spacer(Modifier.height(6.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fillMaxHeight(0.82f)
+                        .duoGlass(RoundedCornerShape(16.dp), DuoGlassStyle)
+                        .border(1.dp, panelBorder, RoundedCornerShape(16.dp))
+                        .padding(8.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Filled.Person, null, tint = Color(0xFFDDE3FF), modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Мои друзья", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text("+${friends.size}", color = hubViolet, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         if (friends.isEmpty()) {
-                            Text("Друзей пока нет", color = DuoColors.Muted, fontSize = 12.sp)
+                            item { Text("Друзей пока нет", color = Color(0xFFCDD4F2), fontSize = 11.sp) }
                         }
-                        friends.take(12).forEach { f ->
+                        items(friends) { f ->
                             Row(
-                                modifier = Modifier.fillMaxWidth().duoGlass(RoundedCornerShape(12.dp), DuoGlassChipStyle).padding(6.dp),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                AvatarView(f.photo, 28)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(f.nick.ifEmpty { "Игрок" }, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("Недавно", color = Color(0xFFB9C0E0), fontSize = 9.sp, maxLines = 1)
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .duoGlass(RoundedCornerShape(9.dp), DuoGlassChipStyle)
+                                        .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(9.dp))
+                                        .clickable { invite(f) }
+                                        .padding(horizontal = 7.dp, vertical = 4.dp)
+                                ) {
+                                    Text("Пригл.", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .duoGlass(RoundedCornerShape(11.dp), DuoGlassChipStyle)
+                            .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(11.dp))
+                            .clickable { vm.screen.value = DuoScreen.Friends }
+                            .padding(vertical = 7.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("+ Найти друзей", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+            Spacer(Modifier.width(10.dp))
+
+            // ===== ЦЕНТР: подписи игроков и чат внизу =====
+            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                // Подписи под питомцами
+                Column(
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 46.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.Bottom) {
+                        PlayerCard(hostNick, myPhoto, isHost = true)
+                        if (guestPresent) PlayerCard(guestNick ?: "Гость", "", isHost = false)
+                    }
+                }
+
+                // Приглашения (если гостя пригласили в лобби)
+                if (invites.isNotEmpty()) {
+                    Column(
+                        modifier = Modifier.align(Alignment.TopCenter).padding(top = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        invites.take(2).forEach { inv ->
+                            Row(
+                                modifier = Modifier
+                                    .duoGlass(RoundedCornerShape(12.dp), DuoGlassChipStyle)
+                                    .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(12.dp))
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                AvatarView(f.photo, 32)
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(f.nick.ifEmpty { "Игрок" }, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                    Text(if (f.username.isNotEmpty()) "@${f.username}" else "в друзьях", color = DuoColors.Muted, fontSize = 11.sp)
-                                }
-                                GhostButton("Пригл.") {
-                                    val key = sharedRoom?.key.orEmpty()
-                                    if (key.isEmpty()) { err = "Создайте комнату"; return@GhostButton }
-                                    scope.launch {
-                                        runCatching { vm.friends.inviteFriend(f.uid, key, profile?.nick ?: vm.account.displayName(), vm.account.photo()) }
-                                    }
-                                }
+                                Text("${inv.fromNick} приглашает в лобби", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                AccentButton("Войти") { join(inv) }
                             }
                         }
                     }
-                    AccentButton("+ Найти друзей", Modifier.fillMaxWidth()) { vm.screen.value = DuoScreen.Friends }
-                } else {
-                    Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                        val chat = sharedRoom?.chat.orEmpty()
-                        if (chat.isEmpty()) Text("Создайте комнату, чтобы общаться", color = DuoColors.Muted, fontSize = 12.sp)
-                        chat.takeLast(40).forEach { m -> ChatBubble(m.nick, m.text, mine = m.nick == me) }
+                }
+
+                // Чат комнаты внизу по центру
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth(0.86f)
+                        .duoGlass(RoundedCornerShape(12.dp), DuoGlassChipStyle)
+                        .border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    val last = shared?.chat?.lastOrNull()
+                    if (last != null) {
+                        Text("${last.nick}: ${last.text}", color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    } else {
+                        Text("Комната создана. Пригласите друга из списка слева.", color = Color(0xFFCDD4F2), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        DuoTextField(roomChat, { roomChat = it }, "Написать сообщение...", Modifier.weight(1f), onImeAction = {
+                    BasicTextField(
+                        value = roomChat,
+                        onValueChange = { roomChat = it },
+                        singleLine = true,
+                        textStyle = TextStyle(color = Color.White, fontSize = 12.sp),
+                        cursorBrush = SolidColor(Color(0xFF9FB6FF)),
+                        modifier = Modifier.width(150.dp),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                        keyboardActions = KeyboardActions(onSend = {
                             vm.controller.sendRoomChat(roomChat); roomChat = ""
-                        })
-                        AccentButton("➤") { vm.controller.sendRoomChat(roomChat); roomChat = "" }
+                        }),
+                        decorationBox = { inner ->
+                            Box(
+                                modifier = Modifier
+                                    .duoGlass(RoundedCornerShape(9.dp), DuoGlassChipStyle)
+                                    .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(9.dp))
+                                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                            ) {
+                                if (roomChat.isEmpty()) Text("Сообщение...", color = Color(0xFFB9C0E0), fontSize = 11.sp)
+                                inner()
+                            }
+                        }
+                    )
+                    Box(
+                        modifier = Modifier
+                            .duoGlass(RoundedCornerShape(9.dp), DuoGlassChipStyle)
+                            .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(9.dp))
+                            .clickable { vm.controller.sendRoomChat(roomChat); roomChat = "" }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text("➤", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
+                }
+            }
+            Spacer(Modifier.width(10.dp))
+
+            // ===== ПРАВО: СМЕНИТЬ РЕЖИМ + ЗЕЛЁНАЯ ИГРАТЬ =====
+            Column(
+                modifier = Modifier.width(200.dp).fillMaxHeight(),
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.Bottom
+            ) {
+                ErrorText(err.ifEmpty { wsError })
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .duoGlass(RoundedCornerShape(14.dp), DuoGlassStyle)
+                        .border(1.dp, panelBorder, RoundedCornerShape(14.dp))
+                        .clickable {
+                            vm.modeSelectReturn.value = DuoScreen.Menu
+                            vm.screen.value = DuoScreen.SelectMode
+                        }
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                ) {
+                    Text("СМЕНИТЬ РЕЖИМ", color = Color.White, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 0.5.sp)
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        chosenMode?.let { modeTitle(it) } ?: "ВЫБЕРИТЕ РЕЖИМ",
+                        color = if (chosenMode != null) Color(0xFF9CF0A0) else Color(0xFFB9C0E0),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(58.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Brush.verticalGradient(listOf(lobbyGreenTop, lobbyGreenBottom)))
+                        .border(1.5.dp, Color(0x88C8FFD8), RoundedCornerShape(14.dp))
+                        .clickable { play() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("ИГРАТЬ", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                 }
             }
         }
     }
 }
 
-private fun modeInProgress(vm: DuoViewModel, mode: Mode): Boolean = when (mode) {
-    Mode.Riddle -> vm.controller.riddle.value != null && vm.controller.riddle.value?.finished == false
-    Mode.Checkers -> vm.controller.checkers.value != null && vm.controller.checkers.value?.finished == false
-    Mode.Words -> vm.controller.words.value != null
-    Mode.TruthOrDare -> vm.controller.tod.value != null
-    Mode.Watch -> vm.controller.watch.value != null
-}
-
 @Composable
-private fun RailButton(icon: String, label: String, active: Boolean, onClick: () -> Unit) {
+private fun LobbyRailItem(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    selected: Boolean = false,
+    onClick: () -> Unit
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .duoGlass(RoundedCornerShape(12.dp), DuoGlassChipStyle)
-            .background(if (active) Color(0x33FFFFFF) else Color.Transparent)
+            .duoGlass(RoundedCornerShape(13.dp), DuoGlassChipStyle)
+            .background(if (selected) Color(0x443B5BD6) else Color.Transparent)
+            .border(if (selected) 1.dp else 0.dp, if (selected) Color(0x669AA8FF) else Color.Transparent, RoundedCornerShape(13.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = 7.dp),
+            .padding(vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(icon, fontSize = 18.sp, color = Color.White)
-        Text(label, fontSize = 8.sp, color = if (active) Color.White else DuoColors.Muted)
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (selected) Color(0xFFDDE3FF) else Color(0xFFB9BFD9),
+            modifier = Modifier.size(22.dp)
+        )
+        Text(
+            label,
+            color = if (selected) Color(0xFFE8ECFF) else Color(0xFFB9BFD9),
+            fontSize = 9.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            maxLines = 1
+        )
     }
 }
 
+/** Карточка игрока под его питомцем: ник и маленький аватар. */
 @Composable
-private fun RowScope.ModeCard(meta: ModeMeta, selected: Boolean, active: Boolean, onClick: () -> Unit) {
-    val grad = when (meta.mode) {
-        Mode.Riddle -> listOf(Color(0xCC2B3A6B), Color(0xCC1A2240))
-        Mode.Checkers -> listOf(Color(0xCC3A2B5B), Color(0xCC1E1730))
-        Mode.Words -> listOf(Color(0xCC1F4B4B), Color(0xCC142B2B))
-        Mode.TruthOrDare -> listOf(Color(0xCC5B2B3A), Color(0xCC2B1420))
-        Mode.Watch -> listOf(Color(0xCC2B5B7A), Color(0xCC142A3A))
-    }
-    Box(
-        modifier = Modifier
-            .weight(1f)
-            .height(104.dp)
-            .duoGlass(RoundedCornerShape(14.dp), DuoGlassStyle)
-            .background(Brush.linearGradient(grad.map { it.copy(alpha = 0.55f) }))
-            .border(
-                if (selected) 2.dp else 1.dp,
-                if (selected) Color(0xFF9FB6FF) else hubBorder,
-                RoundedCornerShape(14.dp)
-            )
-            .clickable(onClick = onClick)
-            .padding(10.dp)
-    ) {
-        if (active) {
-            Box(
-                modifier = Modifier.align(Alignment.TopEnd).clip(RoundedCornerShape(999.dp))
-                    .background(hubGreen).padding(horizontal = 6.dp, vertical = 2.dp)
-            ) { Text("идёт", color = Color(0xFF06210D), fontSize = 9.sp, fontWeight = FontWeight.Bold) }
+private fun PlayerCard(nick: String, photo: String, isHost: Boolean) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            modifier = Modifier
+                .width(64.dp)
+                .height(48.dp)
+                .duoGlass(RoundedCornerShape(10.dp), DuoGlassStyle)
+                .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(10.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            if (isHost) {
+                AvatarView(photo, 34)
+            } else {
+                Text(nick.take(1).uppercase(), color = Color(0xFFDDE3FF), fontSize = 18.sp, fontWeight = FontWeight.Black)
+            }
         }
-        Column(modifier = Modifier.align(Alignment.BottomStart)) {
-            Text(meta.icon, fontSize = 22.sp)
-            Text(meta.title.uppercase(), color = Color.White, fontWeight = FontWeight.Black, fontSize = 12.sp)
-            Text(meta.desc, color = Color(0xFFC8CFF5), fontSize = 9.sp)
-        }
+        Spacer(Modifier.height(3.dp))
+        Text(nick, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
-@Composable
-private fun TabButton(label: String, active: Boolean, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .padding(end = 6.dp)
-            .duoGlass(RoundedCornerShape(10.dp), DuoGlassChipStyle)
-            .background(if (active) Color(0x33FFFFFF) else Color.Transparent)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp)
-    ) { Text(label, color = if (active) Color.White else DuoColors.Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
-}
-
-@Composable
-private fun PillSmall(text: String) {
-    Box(
-        modifier = Modifier.duoGlass(RoundedCornerShape(999.dp), DuoGlassChipStyle).padding(horizontal = 8.dp, vertical = 4.dp)
-    ) { Text(text, color = DuoColors.Muted, fontSize = 10.sp) }
+private fun modeTitle(mode: Mode): String = when (mode) {
+    Mode.Riddle -> "Загадки"
+    Mode.Checkers -> "Шашки"
+    Mode.Words -> "Слова"
+    Mode.TruthOrDare -> "Правда или действие"
+    Mode.Watch -> "Смотреть вместе"
 }

@@ -50,6 +50,7 @@ fun SelectModeScreen(vm: DuoViewModel) {
     val chosen by vm.controller.chosenMode.collectAsState()
     var selected by remember { mutableStateOf(chosen ?: Mode.Riddle) }
     val metas = modeMetas.take(5)
+    fun close() { vm.screen.value = vm.modeSelectReturn.value }
 
     Box(modifier = Modifier.fillMaxSize().padding(14.dp)) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -64,7 +65,7 @@ fun SelectModeScreen(vm: DuoViewModel) {
                         .height(44.dp)
                         .duoGlass(RoundedCornerShape(12.dp), DuoGlassStyle)
                         .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(12.dp))
-                        .clickable { vm.screen.value = DuoScreen.Home },
+                        .clickable { close() },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -123,8 +124,12 @@ fun SelectModeScreen(vm: DuoViewModel) {
                         .background(Color(0xFF8FA0FF))
                         .border(1.5.dp, Color(0x88C8D0FF), RoundedCornerShape(12.dp))
                         .clickable {
-                            vm.controller.chooseMode(selected)
-                            vm.screen.value = DuoScreen.Home
+                            if (vm.modeSelectReturn.value == DuoScreen.Menu) {
+                                vm.controller.setRoomMode(selected)
+                            } else {
+                                vm.controller.chooseMode(selected)
+                            }
+                            close()
                         },
                     contentAlignment = Alignment.Center
                 ) {

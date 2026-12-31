@@ -4,16 +4,14 @@ import android.content.Context
 import android.util.Log
 import android.view.Surface
 import android.view.TextureView
-import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -40,38 +38,38 @@ import com.google.android.filament.gltfio.UbershaderProvider
 import com.google.android.filament.View as FilamentView
 import java.nio.ByteBuffer
 
-private const val TAG = "Panda3D"
+private const val TAG = "Pet3D"
 private const val FOV_DEGREES = 30.0
-private const val FRAME_INTERVAL_NANOS = 33_000_000L // ~30 fps: питомец небольшой, экономии батарею
-private const val DEFAULT_ANIMATION = 1.033f
+private const val FRAME_INTERVAL_NANOS = 33_000_000L // ~30 fps
+private const val PET_HEIGHT = 1.9f
+// Камера смотрит на (0, 0.9, 0) с расстояния 4.1; на плоскости z=0
+// полувысота видимой области = 4.1 * tan(15°) ≈ 1.099.
+private const val VIEW_HALF_HEIGHT = 1.099f
 
 /**
- * Настоящий 3D-рендер панды из GLB (res/raw/panda_dance.glb) через Filament.
- * Компонент рисует TextureView с прозрачным фоном, крутит родную анимацию модели
- * (риг Mixamo) и сам живёт по жизненному циклу владельца.
- * Если 3D-инициализация не поднялась — откатываемся к статичной картинке.
+ * 3D-сцена с питомцами (одна модель на слот). В главном меню один питомец по
+ * центру, в лобби — питомец хоста и питомец гостя рядом.
+ * Движок Filament один на процесс; при смене экрана/питомца сцена не
+ * пересоздаётся, меняются только модели.
  */
 @Composable
-fun Panda3DView(modifier: Modifier = Modifier) {
+fun Pet3DView(
+    stage: List<StagePet>,
+    modifier: Modifier = Modifier
+) {
     var failed by remember { mutableStateOf(false) }
-    val viewRef = remember { PandaViewRef() }
+    val viewRef = remember { PetViewRef() }
+    val lifecycleOwner = LocalLifecycleOwner.current
 
-    if (failed) {
-        Image(
-            painter = painterResource(id = ru.tima.duelzagadok.R.drawable.panda),
-            contentDescription = "Панда",
-            contentScale = ContentScale.Fit,
-            modifier = modifier
-        )
-        return
+    LaunchedEffect(stage) {
+        PetFilament.setStage(stage)
     }
 
-    val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_START -> PandaFilament.resume()
-                Lifecycle.Event.ON_STOP -> PandaFilament.pause()
+                Lifecycle.Event.ON_START -> PetFilament.resume()
+                Lifecycle.Event.ON_STOP -> PetFilament.pause()
                 else -> Unit
             }
         }
@@ -79,44 +77,47 @@ fun Panda3DView(modifier: Modifier = Modifier) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    if (failed) return
+
     AndroidView(
         modifier = modifier,
         factory = { ctx ->
             val view = TextureView(ctx).apply { isOpaque = false }
             viewRef.view = view
-            if (!PandaFilament.attach(ctx, view)) failed = true
+            if (!PetFilament.attach(ctx, view)) failed = true
             view
         },
         onRelease = {
-            viewRef.view?.let { PandaFilament.detach(it) }
+            viewRef.view?.let { PetFilament.detach(it) }
             viewRef.view = null
         }
     )
 }
 
-private class PandaViewRef {
+private class PetViewRef {
     var view: TextureView? = null
 }
 
-/**
- * Один Filament-рендер на процесс. При уходе с главного экрана движок НЕ
- * уничтожается (повторное создание/разрушение Engine и есть источник нативных
- * падений), а лишь отвязывается от TextureView; при возврате на главную
- * экран рендер подключается к новому TextureView.
- */
-private object PandaFilament {
-    private var controller: PandaFilamentController? = null
+private object PetFilament {
+    private var controller: Pet3DController? = null
     private var currentView: TextureView? = null
+    private var pendingStage: List<StagePet> = listOf(StagePet(PetKind.Panda))
+
+    fun setStage(stage: List<StagePet>) {
+        pendingStage = stage
+        controller?.let { if (it.isAlive) it.setStage(stage) }
+    }
 
     fun attach(context: Context, view: TextureView): Boolean {
         val existing = controller
         if (existing != null && existing.isAlive) {
             currentView = view
             existing.attachTo(context, view)
+            existing.setStage(pendingStage)
             existing.start()
             return true
         }
-        val c = PandaFilamentController(context)
+        val c = Pet3DController(context)
         if (!c.setup()) {
             c.release()
             return false
@@ -124,6 +125,7 @@ private object PandaFilament {
         controller = c
         currentView = view
         c.attachTo(context, view)
+        c.setStage(pendingStage)
         c.start()
         return true
     }
@@ -136,15 +138,30 @@ private object PandaFilament {
 
     fun pause() { controller?.stop() }
     fun resume() { if (currentView != null) controller?.start() }
-    fun nextAnimation() { controller?.nextAnimation() }
+
+    /** Один тап по питомцу: реакция (шаг назад, злость) и затем другой танец. */
+    fun tap(slot: Int = 0) { controller?.tap(slot) }
 }
 
-/** Один тап по 3D-питомцу: реакция (шаг назад, тряска головой) и смена танца. */
-fun pandaPetTap() {
-    PandaFilament.nextAnimation()
-}
+/** Тап по 3D-питомцу в текущей сцене (0 — хозяин, 1 — гость). */
+fun petTap(slot: Int = 0) { PetFilament.tap(slot) }
 
-private class PandaFilamentController(
+private class PetSlot(
+    var kind: PetKind,
+    var stage: StagePet,
+    var asset: FilamentAsset,
+    var animator: Animator?,
+    var danceIndices: List<Int>,
+    var reactionIndex: Int,
+    var variant: Int = 0,
+    var currentIndex: Int = 0,
+    var startNanos: Long = 0L,
+    var inReaction: Boolean = false,
+    var reactionRequested: Boolean = false,
+    var reactionEndNanos: Long = 0L
+)
+
+private class Pet3DController(
     private var context: Context
 ) {
     private var textureView: TextureView? = null
@@ -159,22 +176,15 @@ private class PandaFilamentController(
     private var assetLoader: AssetLoader? = null
     private var materialProvider: UbershaderProvider? = null
     private var resourceLoader: ResourceLoader? = null
-    private var asset: FilamentAsset? = null
-    private var animator: Animator? = null
     private var indirectLight: IndirectLight? = null
     private val lightEntities = ArrayList<Int>()
     private var frameHelper: ChoreographerHelper? = null
-    private var animationStartNanos = 0L
     private var lastRenderNanos = 0L
     private var started = false
     private var released = false
-    private var danceAnimIndices: List<Int> = listOf(0)
-    private var danceVariant = 0
-    private var reactionAnimIndex = -1
-    private var reactionRequested = false
-    private var reactionEndNanos = 0L
-    private var inReaction = false
-    private var currentAnimIndex = 0
+    private val slots = ArrayList<PetSlot>()
+    private var stage: List<StagePet>? = null
+    private var aspect = 1f
 
     private val surfaceCallback = object : UiHelper.RendererCallback {
         override fun onNativeWindowChanged(surface: Surface) {
@@ -204,6 +214,8 @@ private class PandaFilamentController(
             val c = camera ?: return
             v.viewport = Viewport(0, 0, width, height)
             c.setProjection(FOV_DEGREES, width.toDouble() / height.toDouble(), 0.1, 100.0, Camera.Fov.VERTICAL)
+            aspect = width.toFloat() / height.toFloat()
+            applyLayout()
             engine?.let { FilamentHelper.synchronizePendingFrames(it) }
         }
     }
@@ -217,7 +229,7 @@ private class PandaFilamentController(
         uiHelper?.attachTo(view)
     }
 
-    /** Отвязывает рендер от TextureView, но оставляет движок и сцену живыми. */
+    /** Отвязывает рендер от TextureView, оставляя движок и сцену живыми. */
     fun detach() {
         stop()
         displayHelper?.detach()
@@ -249,8 +261,7 @@ private class PandaFilamentController(
 
             c.setExposure(16f, 1f / 125f, 100f)
             c.setProjection(FOV_DEGREES, 1.0, 0.1, 100.0, Camera.Fov.VERTICAL)
-            // Персонаж ~1.98 юнита в высоту, смотрит в +Z (на камеру)
-            c.lookAt(0.02, 1.0, 4.3, 0.02, 0.98, 0.0, 0.0, 1.0, 0.0)
+            c.lookAt(0.0, 0.95, 4.1, 0.0, 0.90, 0.0, 0.0, 1.0, 0.0)
 
             val clear = r.clearOptions
             clear.clear = true
@@ -279,7 +290,6 @@ private class PandaFilamentController(
                 .build(e, fill)
             s.addEntity(fill)
 
-            // Мягкая заливка через SH (одинаковая со всех сторон)
             val sh = FloatArray(27)
             sh[0] = 0.8f
             sh[1] = 0.8f
@@ -291,33 +301,10 @@ private class PandaFilamentController(
             indirectLight = ibl
             s.indirectLight = ibl
 
-            // GLB из res/raw
-            val bytes = context.resources.openRawResource(ru.tima.duelzagadok.R.raw.panda_dance)
-                .use { it.readBytes() }
             val provider = UbershaderProvider(e)
             materialProvider = provider
-            val loader = AssetLoader(e, provider, EntityManager.get())
-            assetLoader = loader
-            val a = loader.createAsset(ByteBuffer.wrap(bytes)) ?: error("createAsset returned null")
-            asset = a
-            val rl = ResourceLoader(e, true)
-            resourceLoader = rl
-            rl.loadResources(a)
-            a.releaseSourceData()
-            s.addEntities(a.entities)
-            val anim = a.instance.animator
-            animator = anim
-            runCatching {
-                val names = (0 until anim.animationCount).map { anim.getAnimationName(it) }
-                val base = names.indexOfFirst { it == "mixamo.com" }.let { if (it >= 0) it else 0 }
-                val mirror = names.indexOfFirst { it == "dance_reverse" }
-                danceAnimIndices = buildList {
-                    add(base)
-                    if (mirror >= 0) add(mirror)
-                }
-                reactionAnimIndex = names.indexOfFirst { it == "reaction" }
-                currentAnimIndex = danceAnimIndices[0]
-            }
+            assetLoader = AssetLoader(e, provider, EntityManager.get())
+            resourceLoader = ResourceLoader(e, true)
 
             val uh = UiHelper(UiHelper.ContextErrorPolicy.DONT_CHECK)
             uh.isOpaque = false
@@ -338,17 +325,97 @@ private class PandaFilamentController(
             frameHelper = helper
             true
         } catch (t: Throwable) {
-            Log.e(TAG, "Не удалось поднять 3D-рендер панды", t)
+            Log.e(TAG, "Не удалось поднять 3D-рендер питомцев", t)
             release()
             false
         }
     }
 
-    /** Тап по питомцу: короткая реакция (шаг назад + тряска головой), затем танец меняется. */
-    fun nextAnimation() {
-        val size = danceAnimIndices.size
-        if (size > 0) danceVariant = (danceVariant + 1) % size
-        reactionRequested = true
+    /** Полная замена сцены питомцев: набор моделей и их позиций. */
+    fun setStage(newStage: List<StagePet>) {
+        if (!isAlive) return
+        val same = newStage == stage && slots.size == newStage.size
+        if (same) return
+        stage = newStage
+        clearSlots()
+        val s = scene ?: return
+        val loader = assetLoader ?: return
+        val rl = resourceLoader ?: return
+        val e = engine ?: return
+        for (sp in newStage) {
+            try {
+                val bytes = context.resources.openRawResource(sp.kind.raw)
+                    .use { it.readBytes() }
+                val a = loader.createAsset(ByteBuffer.wrap(bytes)) ?: continue
+                rl.loadResources(a)
+                a.releaseSourceData()
+                s.addEntities(a.entities)
+
+                val anim = a.instance.animator
+                val names = (0 until anim.animationCount).map { anim.getAnimationName(it) }
+                val base = names.indexOfFirst { it == "mixamo.com" }
+                    .let { if (it >= 0) it else names.indexOfFirst { it == "dance" }.let { d -> if (d >= 0) d else 0 } }
+                val second = names.indexOfFirst { it == "dance_reverse" || it == "dance2" }
+                val reaction = names.indexOfFirst { it == "reaction" }
+                val dances = buildList {
+                    if (anim.animationCount > 0) add(base)
+                    if (second >= 0) add(second)
+                }
+                slots.add(
+                    PetSlot(
+                        kind = sp.kind,
+                        stage = sp,
+                        asset = a,
+                        animator = anim,
+                        danceIndices = dances,
+                        reactionIndex = reaction,
+                        currentIndex = dances.firstOrNull() ?: 0
+                    )
+                )
+            } catch (t: Throwable) {
+                Log.e(TAG, "Не удалось загрузить питомца ${sp.kind.id}", t)
+            }
+        }
+        applyLayout()
+    }
+
+    /** Расставляет питомцев по сцене: X — в долях половины ширины экрана. */
+    private fun applyLayout() {
+        val e = engine ?: return
+        val tm = e.transformManager
+        slots.forEach { slot ->
+            val sp = slot.stage
+            val sy = if (sp.kind.modelHeight > 0.01f) (PET_HEIGHT * sp.scale) / sp.kind.modelHeight else 1f
+            val tx = sp.x * VIEW_HALF_HEIGHT * aspect
+            val ty = -sy * sp.kind.footY
+            val m = floatArrayOf(
+                sy, 0f, 0f, 0f,
+                0f, sy, 0f, 0f,
+                0f, 0f, sy, 0f,
+                tx, ty, 0f, 1f
+            )
+            runCatching {
+                val inst = tm.getInstance(slot.asset.instance.root)
+                if (inst != 0) tm.setTransform(inst, m)
+            }
+        }
+    }
+
+    private fun clearSlots() {
+        val s = scene
+        val loader = assetLoader
+        slots.forEach { slot ->
+            runCatching { s?.removeEntities(slot.asset.entities) }
+            runCatching { loader?.destroyAsset(slot.asset) }
+        }
+        slots.clear()
+    }
+
+    fun tap(slotIndex: Int) {
+        val slot = slots.getOrNull(slotIndex) ?: return
+        val size = slot.danceIndices.size
+        if (size > 0) slot.variant = (slot.variant + 1) % size
+        slot.reactionRequested = true
     }
 
     fun start() {
@@ -373,31 +440,32 @@ private class PandaFilamentController(
         if (lastRenderNanos != 0L && frameTimeNanos - lastRenderNanos < FRAME_INTERVAL_NANOS) return
 
         try {
-            animator?.let { a ->
+            slots.forEach { slot ->
+                val a = slot.animator ?: return@forEach
                 if (a.animationCount > 0) {
-                    if (reactionRequested) {
-                        reactionRequested = false
-                        if (reactionAnimIndex >= 0) {
-                            inReaction = true
-                            currentAnimIndex = reactionAnimIndex
-                            animationStartNanos = frameTimeNanos
-                            val rd = a.getAnimationDuration(reactionAnimIndex)
-                            reactionEndNanos = frameTimeNanos + (rd * 1_000_000_000f).toLong()
+                    if (slot.reactionRequested) {
+                        slot.reactionRequested = false
+                        if (slot.reactionIndex >= 0) {
+                            slot.inReaction = true
+                            slot.currentIndex = slot.reactionIndex
+                            slot.startNanos = frameTimeNanos
+                            val rd = a.getAnimationDuration(slot.reactionIndex)
+                            slot.reactionEndNanos = frameTimeNanos + (rd * 1_000_000_000f).toLong()
                         } else {
-                            currentAnimIndex = danceAnimIndices[danceVariant % danceAnimIndices.size]
-                            animationStartNanos = frameTimeNanos
+                            slot.currentIndex = slot.danceIndices.getOrElse(slot.variant % slot.danceIndices.size.coerceAtLeast(1)) { 0 }
+                            slot.startNanos = frameTimeNanos
                         }
                     }
-                    if (inReaction && frameTimeNanos >= reactionEndNanos) {
-                        inReaction = false
-                        currentAnimIndex = danceAnimIndices[danceVariant % danceAnimIndices.size]
-                        animationStartNanos = frameTimeNanos
+                    if (slot.inReaction && frameTimeNanos >= slot.reactionEndNanos) {
+                        slot.inReaction = false
+                        slot.currentIndex = slot.danceIndices.getOrElse(slot.variant % slot.danceIndices.size.coerceAtLeast(1)) { 0 }
+                        slot.startNanos = frameTimeNanos
                     }
-                    if (animationStartNanos == 0L) animationStartNanos = frameTimeNanos
-                    val dur = a.getAnimationDuration(currentAnimIndex).takeIf { it > 0.001f } ?: DEFAULT_ANIMATION
-                    val raw = (frameTimeNanos - animationStartNanos) / 1_000_000_000f
-                    val t = if (inReaction) raw.coerceAtMost(dur) else raw % dur
-                    a.applyAnimation(currentAnimIndex, t)
+                    if (slot.startNanos == 0L) slot.startNanos = frameTimeNanos
+                    val dur = a.getAnimationDuration(slot.currentIndex).takeIf { it > 0.001f } ?: 1.03f
+                    val raw = (frameTimeNanos - slot.startNanos) / 1_000_000_000f
+                    val t = if (slot.inReaction) raw.coerceAtMost(dur) else raw % dur
+                    a.applyAnimation(slot.currentIndex, t)
                     a.updateBoneMatrices()
                 }
             }
@@ -408,7 +476,7 @@ private class PandaFilamentController(
                 lastRenderNanos = frameTimeNanos
             }
         } catch (t: Throwable) {
-            Log.e(TAG, "Ошибка кадра 3D-панды", t)
+            Log.e(TAG, "Ошибка кадра 3D-питомцев", t)
         }
     }
 
@@ -419,12 +487,8 @@ private class PandaFilamentController(
         frameHelper = null
         runCatching { displayHelper?.detach() }
         runCatching { uiHelper?.detach() }
+        clearSlots()
         val e = engine
-        val s = scene
-        val a = asset
-        runCatching { a?.let { s?.removeEntities(it.entities); assetLoader?.destroyAsset(it) } }
-        asset = null
-        animator = null
         runCatching { resourceLoader?.destroy() }
         resourceLoader = null
         runCatching { materialProvider?.let { it.destroyMaterials(); it.destroy() } }
@@ -437,6 +501,7 @@ private class PandaFilamentController(
         lightEntities.clear()
         runCatching { swapChain?.let { e?.destroySwapChain(it); e?.flushAndWait() } }
         swapChain = null
+        val s = scene
         if (e != null) {
             runCatching { renderer?.let { e.destroyRenderer(it) } }
             runCatching { filamentView?.let { e.destroyView(it) } }

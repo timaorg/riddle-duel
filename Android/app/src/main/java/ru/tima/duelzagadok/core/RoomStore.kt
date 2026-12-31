@@ -56,6 +56,7 @@ class RoomStore(context: Context) {
         fun todKey(key: String) = "mode:tod:v1:room:$key"
         fun watchKey(key: String) = "mode:watch:v1:room:$key"
         const val CHOSEN_MODE = "duel_chosen_mode"
+        const val CHOSEN_PET = "duel_chosen_pet"
         const val SESSION_ROOM = "duel_session_room"
         const val LAST_NICK = "duel_last_nick"
         const val BANNED_ROOMS = "duel_banned_rooms"
@@ -66,6 +67,13 @@ class RoomStore(context: Context) {
 
     fun saveChosenMode(mode: Mode) {
         prefs.edit().putString(CHOSEN_MODE, mode.id).apply()
+    }
+
+    /** Выбранный питомец (id модели); переживает перезапуск приложения. */
+    fun chosenPet(): String = prefs.getString(CHOSEN_PET, "") ?: ""
+
+    fun saveChosenPet(id: String) {
+        prefs.edit().putString(CHOSEN_PET, id).apply()
     }
 
     fun saveSession(key: String, role: Int, nick: String) {

@@ -139,7 +139,7 @@ fun FriendsScreen(
                         GhostButton("Пригласить") {
                             scope.launch {
                                 val key = currentRoomKey
-                                if (key.isEmpty()) { error = "Создайте комнату в меню, чтобы пригласить"; return@launch }
+                                if (key.isEmpty()) { error = "Откройте раздел «Лобби», чтобы пригласить"; return@launch }
                                 runCatching {
                                     friends.inviteFriend(f.uid, key, profile?.nick ?: account.displayName(), account.photo())
                                 }.onSuccess { error = "Приглашение отправлено в комнату $key"; onInvited(f.uid) }
