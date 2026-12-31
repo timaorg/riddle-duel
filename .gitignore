@@ -1,0 +1,28 @@
+# Build outputs
+Android/.gradle/
+Android/build/
+Android/app/build/
+Android/local.properties
+.gradle/
+build/
+*.iml
+.idea/
+
+# Local tooling / downloaded SDKs
+.tools/
+jdk/
+apktoolwork/
+apk/
+fbtest/
+.apksigner/
+aptlibs/
+frames/
+
+# Large source assets kept outside repo (copied into app already)
+*.mp3
+*.apk
+*.idsig
+*.zip
+
+# Env
+*.log
