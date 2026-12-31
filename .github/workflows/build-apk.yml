@@ -1,26 +1,30 @@
-name: build-apk
+name: Build Android APK (Capacitor)
 
 on:
   workflow_dispatch:
   push:
     branches: [ main ]
 
-permissions:
-  contents: read
-
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    env:
+      ANDROID_HOME: /home/runner/android-sdk
+      ANDROID_SDK_ROOT: /home/runner/android-sdk
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Java 17
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 21
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
-          java-version: '17'
-          cache: gradle
+          distribution: 'temurin'
+          java-version: '21'
 
       - name: Setup Android SDK
         run: |
@@ -29,24 +33,53 @@ jobs:
           curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdtools.zip
           unzip -q /tmp/cmdtools.zip -d /home/runner/android-sdk/cmdline-tools
           mv /home/runner/android-sdk/cmdline-tools/cmdline-tools /home/runner/android-sdk/cmdline-tools/latest
-          yes | /home/runner/android-sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/home/runner/android-sdk --licenses >/dev/null || true
-          /home/runner/android-sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/home/runner/android-sdk "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          yes | /home/runner/android-sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/home/runner/android-sdk --licenses || true
+          /home/runner/android-sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/home/runner/android-sdk "platform-tools" "platforms;android-34" "build-tools;34.0.0"
           echo "ANDROID_HOME=/home/runner/android-sdk" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=/home/runner/android-sdk" >> "$GITHUB_ENV"
 
-      - name: Run unit tests
-        working-directory: Android
+      - name: Prepare webDir (www)
         run: |
-          chmod +x ./gradlew
-          ./gradlew --no-daemon testDebugUnitTest
+          mkdir -p www
+          if [ -f index.html ]; then
+            cp index.html www/index.html
+          elif [ -f v5_4_3.html ]; then
+            cp v5_4_3.html www/index.html
+          else
+            echo "HTML file not found"
+            exit 1
+          fi
+          sed -i 's|wss://REPLACE_ME|wss://riddle-duel.onrender.com|g' www/index.html
+          sed -i 's|wss://localhost:[0-9]\+|wss://riddle-duel.onrender.com|g' www/index.html
+        
+      - name: Install Capacitor & Android platform
+        run: |
+          npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
+          rm -f capacitor.config.ts
+          cat <<'EOF' > capacitor.config.json
+          {
+            "appId": "ru.tima.duelzagadok",
+            "appName": "Дуэль загадок",
+            "webDir": "www",
+            "server": {
+              "androidScheme": "https",
+              "cleartext": false
+            }
+          }
+          EOF
+          npx cap add android
+          npx cap sync android
+
 
       - name: Build debug APK
-        working-directory: Android
-        run: ./gradlew --no-daemon assembleDebug
+        run: |
+          cd android
+          chmod +x ./gradlew
+          ./gradlew assembleDebug
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: DuoVersus-debug-apk
-          path: Android/app/build/outputs/apk/debug/*.apk
-          retention-days: 14
+          name: duel-zagadok-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          
