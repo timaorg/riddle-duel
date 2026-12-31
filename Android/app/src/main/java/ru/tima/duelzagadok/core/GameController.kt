@@ -127,10 +127,11 @@ class GameController(
         val sharedRoom = shared.value
         // Если хост применяет намерение гостя, подпись должна быть ником гостя,
         // а не хоста (в веб-версии для этого есть actorNick()).
-        if (actingRole != null && actingRole != myRole.value) {
-            val p = sharedRoom?.players?.getOrNull(actingRole)
+        val acting = actingRole
+        if (acting != null && acting != myRole.value) {
+            val p = sharedRoom?.players?.getOrNull(acting)
             if (!p.isNullOrEmpty()) return p
-            return if (actingRole == 1) "Игрок 2" else "Игрок 1"
+            return if (acting == 1) "Игрок 2" else "Игрок 1"
         }
         return myNick.value.ifEmpty {
             if (actorRole() == 1) (sharedRoom?.players?.getOrNull(1) ?: "Игрок 2") else "Игрок 1"
