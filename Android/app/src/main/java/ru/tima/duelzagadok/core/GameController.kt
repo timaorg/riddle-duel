@@ -240,7 +240,10 @@ class GameController(
             val updated = s.copy(players = p)
             shared.value = updated
             store.saveShared(updated)
-            if (isHost()) socket.sendState("menu", mapOf("room" to sharedToJson(updated)))
+            if (isHost()) {
+                socket.sendState("menu", mapOf("room" to sharedToJson(updated)))
+                socket.sendNav("screenMenu")
+            }
         }
         socket.disconnect()
         store.clearAllRoomData(s, key)
@@ -1387,7 +1390,8 @@ class GameController(
                 "riddleRematch" -> riddleRematch()
                 "selectMode" -> selectMode(Mode.entries.firstOrNull { it.id == data.str("mode") } ?: Mode.Riddle)
                 "leaveToMenu" -> {
-                    endSession()
+                    // Гость вернулся в меню: хост остаётся в комнате, но уведомляет его.
+                    socket.sendNav("screenMenu")
                     emitEvent("screenMenu")
                 }
                 "chkMove" -> {

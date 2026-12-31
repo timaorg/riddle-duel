@@ -44,6 +44,8 @@ import ru.tima.duelzagadok.ui.DuoTextField
 import ru.tima.duelzagadok.ui.ErrorText
 import ru.tima.duelzagadok.ui.GhostButton
 import ru.tima.duelzagadok.ui.GlassCard
+import ru.tima.duelzagadok.ui.HubBackground
+import androidx.compose.foundation.layout.Box
 import ru.tima.duelzagadok.ui.SectionTitle
 import ru.tima.duelzagadok.ui.TopBar
 import ru.tima.duelzagadok.ui.theme.DuoColors
@@ -70,7 +72,9 @@ fun FriendsScreen(
         friends.friendsFlow().collectLatest { list = it }
     }
 
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        HubBackground()
+        Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) {
         TopBar("Друзья", onBack = onBack)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DuoTextField(query, { query = it }, "Ник, юзернейм или ID друга", Modifier.weight(1f))
@@ -130,6 +134,7 @@ fun FriendsScreen(
                 }
             }
         }
+        }
     }
 }
 
@@ -150,7 +155,9 @@ fun RequestsScreen(
         friends.incomingRequestsFlow().collectLatest { list = it }
     }
 
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        HubBackground()
+        Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) {
         TopBar("Запросы", onBack = onBack)
         GlassCard(modifier = Modifier.fillMaxWidth()) {
             Column {
@@ -186,6 +193,7 @@ fun RequestsScreen(
                 }
             }
         }
+        }
     }
 }
 
@@ -218,7 +226,9 @@ fun ChatScreen(
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1)
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(14.dp)) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        HubBackground()
+        Column(modifier = Modifier.fillMaxSize().padding(14.dp)) {
         TopBar("Чат друзей", onBack = onBack, trailing = {
             if (friend != null) GhostButton("Сменить") { onPickFriend(null) }
         })
@@ -261,6 +271,7 @@ fun ChatScreen(
                     sendChat(scope, friends, account, profile?.nick, friend.uid, input) { input = ""; error = it }
                 }
             }
+        }
         }
     }
 }

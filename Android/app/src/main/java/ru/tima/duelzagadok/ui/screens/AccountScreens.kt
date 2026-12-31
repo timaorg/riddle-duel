@@ -7,6 +7,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,6 +50,7 @@ import ru.tima.duelzagadok.ui.DuoTextField
 import ru.tima.duelzagadok.ui.ErrorText
 import ru.tima.duelzagadok.ui.GhostButton
 import ru.tima.duelzagadok.ui.GlassCard
+import ru.tima.duelzagadok.ui.HubBackground
 import ru.tima.duelzagadok.ui.SectionTitle
 import ru.tima.duelzagadok.ui.TopBar
 import ru.tima.duelzagadok.ui.theme.DuoColors
@@ -194,7 +197,9 @@ fun ProfileScreen(
         username = profile?.username ?: ""
     }
 
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        HubBackground()
+        Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) {
         TopBar("Профиль", onBack = onBack)
         GlassCard(modifier = Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -268,6 +273,7 @@ fun ProfileScreen(
                 account.signOut()
             }
         }
+        }
     }
 }
 
@@ -284,6 +290,7 @@ fun SettingsScreen(
     var username by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var tab by remember { mutableStateOf(0) }
 
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -305,63 +312,99 @@ fun SettingsScreen(
         username = profile?.username ?: ""
     }
 
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) {
-        TopBar("Настройка профиля", onBack = onBack)
-        Box(modifier = Modifier.fillMaxWidth().padding(10.dp), contentAlignment = Alignment.Center) {
-            Box(modifier = Modifier.clickable { if (user != null) pickImage.launch("image/*") }) {
-                AvatarView(profile?.photo ?: user?.photoUrl?.toString().orEmpty(), 84)
+    Box(modifier = Modifier.fillMaxSize()) {
+        HubBackground()
+        Column(modifier = Modifier.fillMaxSize().padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GhostButton("←") { onBack() }
+                Text("НАСТРОЙКА", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
             }
-        }
-        SectionTitle("Ник (имя в комнате)")
-        DuoTextField(nick, { nick = it }, "Ваш ник", Modifier.fillMaxWidth())
-        Spacer(Modifier.height(8.dp))
-        SectionTitle("Юзернейм, чтобы вас искали даже оффлайн")
-        DuoTextField(username, { username = it.trimStart('@') }, "username", Modifier.fillMaxWidth())
-        ErrorText(error)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AccentButton("Сохранить", Modifier.weight(1f), enabled = !busy) {
-                if (user == null) { error = "Войдите в аккаунт, чтобы сохранить профиль"; return@AccentButton }
-                if (nick.isBlank()) { error = "Введите ник"; return@AccentButton }
-                busy = true
-                scope.launch {
-                    runCatching {
-                        account.saveProfile(mapOf("nick" to nick.trim(), "username" to username.trim()))
-                    }.onSuccess { error = "Сохранено" }
-                        .onFailure { error = (it.message ?: "Не удалось сохранить") }
-                    busy = false
+            Spacer(Modifier.height(8.dp))
+            // Вкладки в стиле хаба
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("ПРОФИЛЬ", "АККАУНТ").forEachIndexed { i, label ->
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (tab == i) Color(0x44FFFFFF) else Color(0x22000000))
+                            .clickable { tab = i }
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                    ) { Text(label, color = if (tab == i) Color.White else DuoColors.Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                 }
             }
-            GhostButton("Убрать фото", Modifier.weight(1f)) {
-                if (user == null) { error = "Войдите в аккаунт"; return@GhostButton }
-                scope.launch {
-                    runCatching { account.clearAvatar() }
-                        .onSuccess { error = "Фото убрано" }
-                        .onFailure { error = "Не удалось" }
+            Spacer(Modifier.height(10.dp))
+            Box(
+                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp))
+                    .background(Color(0x3312182E))
+                    .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(18.dp))
+                    .padding(14.dp)
+            ) {
+                Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    if (tab == 0) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Box(modifier = Modifier.clickable { if (user != null) pickImage.launch("image/*") }) {
+                                AvatarView(profile?.photo ?: user?.photoUrl?.toString().orEmpty(), 72)
+                            }
+                            Column {
+                                Text("Нажмите на фото, чтобы сменить", color = DuoColors.Muted, fontSize = 11.sp)
+                                Text(user?.email ?: "Без входа", color = Color.White, fontSize = 13.sp)
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Ник (имя в комнате)", color = Color.White, fontSize = 13.sp, modifier = Modifier.width(190.dp))
+                            DuoTextField(nick, { nick = it }, "Ваш ник", Modifier.weight(1f))
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Юзернейм (поиск друзей)", color = Color.White, fontSize = 13.sp, modifier = Modifier.width(190.dp))
+                            DuoTextField(username, { username = it.trimStart('@') }, "username", Modifier.weight(1f))
+                        }
+                        ErrorText(error)
+                        Spacer(Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            AccentButton("Сохранить", Modifier.weight(1f), enabled = !busy) {
+                                if (user == null) { error = "Войдите в аккаунт"; return@AccentButton }
+                                if (nick.isBlank()) { error = "Введите ник"; return@AccentButton }
+                                busy = true
+                                scope.launch {
+                                    runCatching {
+                                        account.saveProfile(mapOf("nick" to nick.trim(), "username" to username.trim()))
+                                    }.onSuccess { error = "Сохранено" }
+                                        .onFailure { error = (it.message ?: "Не удалось сохранить") }
+                                    busy = false
+                                }
+                            }
+                            GhostButton("Убрать фото", Modifier.weight(1f)) {
+                                if (user == null) { error = "Войдите в аккаунт"; return@GhostButton }
+                                scope.launch {
+                                    runCatching { account.clearAvatar() }
+                                        .onSuccess { error = "Фото убрано" }
+                                        .onFailure { error = "Не удалось" }
+                                }
+                            }
+                        }
+                    } else {
+                        if (user == null) {
+                            Text("Войдите в аккаунт", color = DuoColors.Muted)
+                            Spacer(Modifier.height(8.dp))
+                            AccentButton("Войти или создать аккаунт", Modifier.fillMaxWidth()) { onBack() }
+                        } else {
+                            if (!user!!.isEmailVerified) {
+                                AccentButton("Подтвердить почту", Modifier.fillMaxWidth()) {
+                                    scope.launch {
+                                        runCatching { account.sendEmailVerification() }
+                                            .onSuccess { error = "Письмо отправлено на ${user?.email}" }
+                                            .onFailure { error = "Не удалось отправить письмо" }
+                                    }
+                                }
+                                Spacer(Modifier.height(8.dp))
+                            }
+                            GhostButton("Выйти из аккаунта", Modifier.fillMaxWidth()) { account.signOut() }
+                        }
+                    }
                 }
             }
         }
     }
 }
-
-private fun avatarDataUrl(ctx: android.content.Context, uri: android.net.Uri): String? {
-    val input = ctx.contentResolver.openInputStream(uri) ?: return null
-    val bmp = BitmapFactory.decodeStream(input) ?: return null
-    input.close()
-    val size = 128
-    val scaled = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
-    val canvas = android.graphics.Canvas(scaled)
-    canvas.drawColor(android.graphics.Color.rgb(18, 16, 28))
-    val scale = maxOf(size.toFloat() / bmp.width, size.toFloat() / bmp.height)
-    val w = bmp.width * scale
-    val h = bmp.height * scale
-    val left = (size - w) / 2f
-    val top = (size - h) / 2f
-    canvas.drawBitmap(bmp, null, android.graphics.RectF(left, top, left + w, top + h), android.graphics.Paint().apply { isFilterBitmap = true })
-    val out = ByteArrayOutputStream()
-    scaled.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, out)
-    val b64 = JBase64.getEncoder().encodeToString(out.toByteArray())
-    return "data:image/jpeg;base64,$b64"
-}
-
-private suspend fun withContextIO(block: () -> String?): String? =
-    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { block() }
