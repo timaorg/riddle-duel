@@ -90,7 +90,7 @@ fun WordsScreen(vm: DuoViewModel) {
     ) {
         ModeTopBar("Слова") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Menu }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PillsRow {
+            PillsRow(modifier = Modifier.weight(1f)) {
                 Pill("Комната: ${r.key}")
                 Pill("Всё: города, машины, имена, названия, страны")
             }

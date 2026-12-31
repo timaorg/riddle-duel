@@ -80,14 +80,16 @@ fun VexelSplash(onDone: () -> Unit) {
             fun vx(x: Float) = cx + (x - 500f) * unit
             fun vy(y: Float) = cy + (y - 500f) * unit
 
-            val vPos = Offset(vx(190f), cy)
-            val e1Pos = Offset(vx(345f), cy)
+            val vPos = Offset(vx(170f), cy)
+            val e1Pos = Offset(vx(330f), cy)
             val xPos = Offset(vx(500f), cy)
-            val e2Pos = Offset(vx(655f), cy)
-            val lPos = Offset(vx(810f), cy)
+            val e2Pos = Offset(vx(670f), cy)
+            val lPos = Offset(vx(830f), cy)
 
             val xScale = 1f + 0.12f * xGrow
-            val xColor = lerpColor(Color.White, Color(0xFFFF2B2B), xGlow)
+            // Белый → красный (фаза свечения), затем красный → белый (наполнение в финале).
+            val xRed = lerpColor(Color.White, Color(0xFFFF2B2B), xGlow)
+            val xColor = lerpColor(xRed, Color.White, fill * 0.85f)
 
             /** Рисует букву: свечение (outer glow) + ядро, с центрированием по метрикам шрифта. */
             fun drawLetter(
@@ -99,7 +101,7 @@ fun VexelSplash(onDone: () -> Unit) {
                 scale: Float = 1f
             ) {
                 if (coreAlpha <= 0.001f && glowAlpha <= 0.001f) return
-                val sizePx = 250f * unit * scale
+                val sizePx = 205f * unit * scale
                 drawIntoCanvas { canvas ->
                     val native = canvas.nativeCanvas
                     val fm = Paint().apply {
@@ -153,13 +155,14 @@ fun VexelSplash(onDone: () -> Unit) {
             drawLetter("L", lPos, appear, 0.95f * glowLevel, Color.White)
 
             // --- X ---
-            val xGlowStrength = (0.95f + 1.2f * xGlow) * glowLevel
+            val xGlowStrength = (0.95f + 1.2f * xGlow * (1f - 0.5f * fill)) * glowLevel
             drawLetter("X", xPos, appear, xGlowStrength, xColor, xScale)
 
             // --- Четыре красные светящиеся линии из углов X ---
-            if (linesAlpha > 0.001f) {
-                val halfW = 88f * unit * xScale
-                val halfH = 112f * unit * xScale
+            val linesVisible = linesAlpha * (1f - 0.55f * fill)
+            if (linesVisible > 0.001f) {
+                val halfW = 72f * unit * xScale
+                val halfH = 92f * unit * xScale
                 val corners = listOf(
                     Offset(xPos.x - halfW, xPos.y - halfH) to Offset(vx(165f), vy(350f)),
                     Offset(xPos.x + halfW, xPos.y - halfH) to Offset(vx(835f), vy(350f)),
@@ -169,13 +172,13 @@ fun VexelSplash(onDone: () -> Unit) {
                 drawIntoCanvas { canvas ->
                     val native = canvas.nativeCanvas
                     val halo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = android.graphics.Color.argb((linesAlpha * 220f).toInt().coerceIn(0, 255), 255, 45, 45)
+                        color = android.graphics.Color.argb((linesVisible * 220f).toInt().coerceIn(0, 255), 255, 45, 45)
                         strokeWidth = 10f * unit
                         strokeCap = Paint.Cap.ROUND
                         maskFilter = BlurMaskFilter(18f * unit, BlurMaskFilter.Blur.NORMAL)
                     }
                     val core = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = android.graphics.Color.argb((linesAlpha * 255f).toInt().coerceIn(0, 255), 255, 130, 130)
+                        color = android.graphics.Color.argb((linesVisible * 255f).toInt().coerceIn(0, 255), 255, 130, 130)
                         strokeWidth = 3.5f * unit
                         strokeCap = Paint.Cap.ROUND
                     }
@@ -208,12 +211,12 @@ fun VexelSplash(onDone: () -> Unit) {
                                 (28 * fill * (1f - layer * 0.6f)).toInt().coerceIn(0, 255),
                                 255, 255, 255
                             )
-                            textSize = 250f * unit
+                            textSize = 205f * unit
                             typeface = Typeface.DEFAULT_BOLD
                             textAlign = Paint.Align.CENTER
                             maskFilter = BlurMaskFilter((12f + 8f * layer) * unit, BlurMaskFilter.Blur.NORMAL)
                         }
-                        val fm = Paint().apply { textSize = 250f * unit; typeface = Typeface.DEFAULT_BOLD }.fontMetrics
+                        val fm = Paint().apply { textSize = 205f * unit; typeface = Typeface.DEFAULT_BOLD }.fontMetrics
                         val baselineOffset = -(fm.ascent + fm.descent) / 2f
                         native.drawText("V", vPos.x, vPos.y + baselineOffset, p)
                         native.drawText("X", xPos.x, xPos.y + baselineOffset, p)

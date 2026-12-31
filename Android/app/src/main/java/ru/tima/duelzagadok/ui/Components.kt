@@ -303,9 +303,12 @@ fun ModeTopBar(title: String, onExit: () -> Unit) {
 }
 
 @Composable
-fun PillsRow(content: @Composable RowScope.() -> Unit) {
+fun PillsRow(
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit
+) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
             .padding(bottom = 8.dp),
