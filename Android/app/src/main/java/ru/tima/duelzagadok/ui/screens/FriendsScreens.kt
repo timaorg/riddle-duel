@@ -195,7 +195,7 @@ fun ChatScreen(
     friends: FriendsRepository,
     friend: FriendItem?,
     onBack: () -> Unit,
-    onPickFriend: (FriendItem) -> Unit
+    onPickFriend: (FriendItem?) -> Unit
 ) {
     val scope = rememberCoroutineScope()
     val user by account.user.collectAsState()
@@ -219,7 +219,9 @@ fun ChatScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(14.dp)) {
-        TopBar("Чат друзей", onBack = onBack)
+        TopBar("Чат друзей", onBack = onBack, trailing = {
+            if (friend != null) GhostButton("Сменить") { onPickFriend(null) }
+        })
         if (friend == null) {
             Text("Выберите друга", color = DuoColors.Muted)
             Spacer(Modifier.height(8.dp))

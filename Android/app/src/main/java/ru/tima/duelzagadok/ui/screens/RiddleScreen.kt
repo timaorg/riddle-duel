@@ -60,6 +60,11 @@ fun RiddleScreen(vm: DuoViewModel) {
     LaunchedEffect(room) {
         hint = ""
     }
+    LaunchedEffect(overlay?.seq) {
+        val ov = overlay ?: return@LaunchedEffect
+        delay(2200)
+        if (vm.controller.overlay.value?.seq == ov.seq) vm.controller.dismissOverlay()
+    }
     LaunchedEffect(room?.endTime, room?.paused, room?.lockedUntil, room?.finished) {
         while (true) {
             val r = room ?: break

@@ -93,25 +93,31 @@ fun WatchScreen(vm: DuoViewModel) {
         LaunchedEffect(Unit) { exo?.release(); exo = null }
     }
 
-    // YouTube
-    if (yt != null) {
-        LaunchedEffect(yt.id) {
-            val view = ytView
-            if (view != null) {
-                view.addYouTubePlayerListener(object : AbstractYouTubePlayerListener() {
-                    override fun onReady(player: YouTubePlayer) {
-                        ytPlayer = player
-                        ytReady = true
-                        player.loadVideo(yt.id, 0f)
-                    }
-                    override fun onCurrentSecond(player: YouTubePlayer, second: Float) {
-                        currentTime = second.toDouble()
-                    }
-                })
-            }
+    // YouTube: слушатель добавляется один раз, ролик меняется через loadVideo
+    val currentYtId = remember { mutableStateOf(yt?.id) }
+    currentYtId.value = yt?.id
+    LaunchedEffect(yt != null) {
+        if (yt == null) {
+            ytReady = false
+            return@LaunchedEffect
         }
-    } else {
-        ytReady = false
+        val view = ytView ?: return@LaunchedEffect
+        view.addYouTubePlayerListener(object : AbstractYouTubePlayerListener() {
+            override fun onReady(player: YouTubePlayer) {
+                ytPlayer = player
+                ytReady = true
+                currentYtId.value?.let { player.loadVideo(it, 0f) }
+            }
+            override fun onCurrentSecond(player: YouTubePlayer, second: Float) {
+                currentTime = second.toDouble()
+            }
+        })
+    }
+    LaunchedEffect(yt?.id) {
+        val id = yt?.id ?: return@LaunchedEffect
+        if (ytReady) {
+            ytPlayer?.loadVideo(id, 0f)
+        }
     }
 
     // синхронизация: хост проверяет свою позицию, гость подтягивает тайм

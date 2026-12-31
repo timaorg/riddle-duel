@@ -280,3 +280,14 @@ fun SelectableRow(text: String, selected: Boolean, onClick: () -> Unit) {
 
 @Composable
 fun SpacerH(height: Int) { Spacer(Modifier.height(height.dp)) }
+
+@Composable
+fun SelectableChip(text: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(if (selected) Color(0x55FF8A3D) else DuoColors.Card)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+    ) { Text(text, fontSize = 12.sp, color = if (selected) DuoColors.Accent else DuoColors.Text) }
+}

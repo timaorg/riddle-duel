@@ -50,6 +50,7 @@ import ru.tima.duelzagadok.ui.ErrorText
 import ru.tima.duelzagadok.ui.GhostButton
 import ru.tima.duelzagadok.ui.GlassCard
 import ru.tima.duelzagadok.ui.Pill
+import ru.tima.duelzagadok.ui.SelectableChip
 import ru.tima.duelzagadok.ui.SectionTitle
 import ru.tima.duelzagadok.ui.theme.DuoColors
 
@@ -79,6 +80,8 @@ fun MenuScreen(vm: DuoViewModel) {
     var friends by remember { mutableStateOf<List<FriendItem>>(emptyList()) }
     var invites by remember { mutableStateOf<List<InviteItem>>(emptyList()) }
     var roomChat by remember { mutableStateOf("") }
+    var level by remember { mutableStateOf("easy") }
+    var duration by remember { mutableStateOf("20") }
 
     LaunchedEffect(Unit) {
         nick = vm.controller.myNick.value.ifEmpty {
@@ -154,8 +157,22 @@ fun MenuScreen(vm: DuoViewModel) {
                     AccentButton("Создать") {
                         err = ""
                         if (nick.isBlank()) { err = "Введите ник"; return@AccentButton }
-                        vm.controller.createRoom(nick, selected, "easy", 20, false)
+                        vm.controller.pendingLevel = level
+                        vm.controller.pendingDuration = duration.toIntOrNull() ?: 20
+                        vm.controller.createRoom(nick, selected, level, duration.toIntOrNull() ?: 20, false)
                         vm.controller.setSharedNick(nick)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Уровень:", color = DuoColors.Muted, fontSize = 12.sp)
+                    listOf("easy" to "Лёгкий", "hard" to "Сложный", "extreme" to "Экстремальный", "logic" to "На логику").forEach { (id, label) ->
+                        SelectableChip(label, selected = level == id) { level = id }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Время:", color = DuoColors.Muted, fontSize = 12.sp)
+                    listOf("15", "20", "30", "45", "60").forEach { sec ->
+                        SelectableChip(sec, selected = duration == sec) { duration = sec }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -239,7 +256,9 @@ fun MenuScreen(vm: DuoViewModel) {
             if (key == null) {
                 // если комнаты нет — создаём и запускаем
                 val n = nick.ifEmpty { profile?.nick.orEmpty() }.ifEmpty { "Игрок 1" }
-                vm.controller.createRoom(n, selected, "easy", 20, launchRiddle = selected == Mode.Riddle)
+                vm.controller.pendingLevel = level
+                vm.controller.pendingDuration = duration.toIntOrNull() ?: 20
+                vm.controller.createRoom(n, selected, level, duration.toIntOrNull() ?: 20, launchRiddle = selected == Mode.Riddle)
                 if (selected != Mode.Riddle) {
                     vm.controller.selectMode(selected)
                 }

@@ -49,6 +49,13 @@ class DuoViewModel(app: Application) : AndroidViewModel(app) {
                     account.refreshProfile()
                     val nick = account.profile.value?.nick.orEmpty()
                     if (nick.isNotEmpty() && controller.myNick.value.isEmpty()) controller.setNick(nick)
+                    // Восстановление последней комнаты из аккаунта, если локальной нет.
+                    if (controller.sharedKey.isEmpty()) {
+                        val restored = controller.roomAccount.restoreSharedRoom()
+                        if (restored != null && restored.key.isNotEmpty()) {
+                            controller.restoreSession(restored.key, 0, nick.ifEmpty { "Игрок" })
+                        }
+                    }
                 }
             }
         }
