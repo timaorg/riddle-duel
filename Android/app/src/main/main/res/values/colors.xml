@@ -1,0 +1,7 @@
+<resources>
+    <color name="duo_bg">#070B14</color>
+    <color name="duo_accent">#FF8A3D</color>
+    <color name="duo_text">#F7FAFF</color>
+    <color name="duo_splash_bg">#12101C</color>
+    <color name="duo_icon_bg">#12101C</color>
+</resources>
