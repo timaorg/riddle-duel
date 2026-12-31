@@ -20,9 +20,11 @@ frames/
 
 # Large source assets kept outside repo (copied into app already)
 *.mp3
+!Android/app/src/main/res/raw/piano.mp3
 *.apk
 *.idsig
 *.zip
+!Android/gradle/wrapper/gradle-wrapper.jar
 
 # Env
 *.log
