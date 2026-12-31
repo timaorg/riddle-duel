@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -92,7 +93,7 @@ fun RiddleScreen(vm: DuoViewModel) {
 
     Box(modifier = Modifier.fillMaxSize()) {
       ModeScreen(
-          widthFraction = 0.42f, maxWidth = 620.dp, horizontalPadding = 12.dp, verticalPadding = 6.dp,
+          widthFraction = 0.82f, maxWidth = 1120.dp, horizontalPadding = 12.dp, verticalPadding = 6.dp,
           header = {
               Column(modifier = Modifier.fillMaxWidth()) {
                   ModeTopBar("Загадки") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Home }
@@ -103,74 +104,98 @@ fun RiddleScreen(vm: DuoViewModel) {
               }
           }
       ) { _, _ ->
-        Spacer(Modifier.height(8.dp))
-        ScoreBoard(
-            (r.players.getOrNull(0) ?: "Владелец") + " 👑",
-            r.scores.getOrElse(0) { 0 },
-            r.players.getOrNull(1)?.ifEmpty { null } ?: "Ожидаем второго...",
-            r.scores.getOrElse(1) { 0 },
-            active0 = r.turn == 0 && !r.finished,
-            active1 = r.turn == 1 && !r.finished
-        )
-        Spacer(Modifier.height(8.dp))
-        GlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Pill("Ход: ${r.players.getOrNull(r.turn) ?: "Игрок ${r.turn + 1}"}")
-                    Pill("Попыток: ${r.attemptsLeft} / ${GameData.MAX_ATTEMPTS}")
-                    Pill("Раунд ${minOf(r.round, r.maxRounds)} / ${r.maxRounds}")
-                }
-                Text(
-                    when {
-                        r.paused -> "⏸"
-                        r.lockedUntil != 0L && System.currentTimeMillis() < r.lockedUntil -> "✓"
-                        else -> remaining.toString()
-                    },
-                    fontSize = 30.sp, fontWeight = FontWeight.Black, color = DuoColors.Accent,
-                    modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center
-                )
-                Text(r.current.q, color = DuoColors.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    "Пиши ответ в чате «2. Ответ на загадку» — даётся 3 попытки, проверка идёт автоматически.",
-                    color = DuoColors.Muted, fontSize = 12.sp
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GhostButton("Подсказка", Modifier.weight(1f)) { hint = "Подсказка: ${r.current.h}" }
-                    if (host) GhostButton("Новая загадка", Modifier.weight(1f)) { vm.controller.riddleHostNew() }
-                }
-                if (hint.isNotEmpty()) Text(hint, color = DuoColors.Gold, fontSize = 13.sp)
-                if (host) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OkButton("Засчитано (+1)", Modifier.weight(1f)) { vm.controller.riddleHostOk() }
-                        BadButton("Мимо / Время", Modifier.weight(1f)) { vm.controller.riddleHostFail() }
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+          // ===== левая колонка: счёт и загадка =====
+          Column(
+              modifier = Modifier.weight(0.58f).fillMaxHeight(),
+              verticalArrangement = Arrangement.spacedBy(8.dp)
+          ) {
+            ScoreBoard(
+                (r.players.getOrNull(0) ?: "Владелец") + " 👑",
+                r.scores.getOrElse(0) { 0 },
+                r.players.getOrNull(1)?.ifEmpty { null } ?: "Ожидаем второго...",
+                r.scores.getOrElse(1) { 0 },
+                active0 = r.turn == 0 && !r.finished,
+                active1 = r.turn == 1 && !r.finished
+            )
+            GlassCard(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Pill("Ход: ${r.players.getOrNull(r.turn) ?: "Игрок ${r.turn + 1}"}")
+                        Pill("Попыток: ${r.attemptsLeft} / ${GameData.MAX_ATTEMPTS}")
+                        Pill("Раунд ${minOf(r.round, r.maxRounds)} / ${r.maxRounds}")
                     }
-                }
-                if (r.finished) {
-                    val s0 = r.scores.getOrElse(0) { 0 }
-                    val s1 = r.scores.getOrElse(1) { 0 }
-                    val title = if (s0 == s1) "Ничья ($s0:$s1)" else "Победил " +
-                        (if (s0 > s1) (r.players.getOrNull(0) ?: "Игрок 1") else (r.players.getOrNull(1) ?: "Игрок 2"))
-                    GlassCard(modifier = Modifier.fillMaxWidth()) {
-                        Column {
-                            Text(title, color = DuoColors.Text, fontWeight = FontWeight.Bold)
-                            Text(r.wish, color = DuoColors.Muted, fontSize = 13.sp)
-                            Spacer(Modifier.height(6.dp))
-                            AccentButton("Реванш", Modifier.fillMaxWidth()) { vm.controller.riddleRematch() }
+                    Text(
+                        when {
+                            r.paused -> "⏸"
+                            r.lockedUntil != 0L && System.currentTimeMillis() < r.lockedUntil -> "✓"
+                            else -> remaining.toString()
+                        },
+                        fontSize = 28.sp, fontWeight = FontWeight.Black, color = DuoColors.Accent,
+                        modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center
+                    )
+                    Text(r.current.q, color = DuoColors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Пиши ответ в чате «2. Ответ на загадку» — 3 попытки, проверка авто.",
+                        color = DuoColors.Muted, fontSize = 11.sp
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GhostButton("Подсказка", Modifier.weight(1f)) { hint = "Подсказка: ${r.current.h}" }
+                        if (host) GhostButton("Новая загадка", Modifier.weight(1f)) { vm.controller.riddleHostNew() }
+                    }
+                    if (hint.isNotEmpty()) Text(hint, color = DuoColors.Gold, fontSize = 12.sp)
+                    if (host) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OkButton("Засчитано (+1)", Modifier.weight(1f)) { vm.controller.riddleHostOk() }
+                            BadButton("Мимо / Время", Modifier.weight(1f)) { vm.controller.riddleHostFail() }
+                        }
+                    }
+                    if (r.finished) {
+                        val s0 = r.scores.getOrElse(0) { 0 }
+                        val s1 = r.scores.getOrElse(1) { 0 }
+                        val title = if (s0 == s1) "Ничья ($s0:$s1)" else "Победил " +
+                            (if (s0 > s1) (r.players.getOrNull(0) ?: "Игрок 1") else (r.players.getOrNull(1) ?: "Игрок 2"))
+                        GlassCard(modifier = Modifier.fillMaxWidth()) {
+                            Column {
+                                Text(title, color = DuoColors.Text, fontWeight = FontWeight.Bold)
+                                Text(r.wish, color = DuoColors.Muted, fontSize = 12.sp)
+                                Spacer(Modifier.height(4.dp))
+                                AccentButton("Реванш", Modifier.fillMaxWidth()) { vm.controller.riddleRematch() }
+                            }
                         }
                     }
                 }
             }
-        }
-        Spacer(Modifier.height(8.dp))
-        GlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column {
+          }
+
+          // ===== правая колонка: чат, прокручивается только список сообщений =====
+          GlassCard(modifier = Modifier.weight(0.42f).fillMaxHeight()) {
+            Column(modifier = Modifier.fillMaxSize()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     GhostButton("1. Общение", Modifier.weight(1f)) { tab = 0 }
                     GhostButton("2. Ответ на загадку", Modifier.weight(1f)) { tab = 1 }
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                ) {
+                    if (tab == 0) {
+                        r.talk.forEach { m -> ChatBubble(m.nick, m.text, mine = m.nick == me) }
+                    } else {
+                        r.answers.forEach { m ->
+                            ChatBubble(
+                                m.nick ?: "ИИ",
+                                (m.text ?: "") + if (m.match == true) " ✓ засчитано" else if (m.wrong == true) " ✗ мимо" else "",
+                                mine = m.nick == me
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
                 if (tab == 0) {
-                    r.talk.forEach { m -> ChatBubble(m.nick, m.text, mine = m.nick == me) }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         DuoTextField(talk, { talk = it }, "Написать в общий чат...", Modifier.weight(1f), onImeAction = {
                             if (talk.isNotBlank()) { vm.controller.sendTalk(talk); talk = "" }
@@ -180,18 +205,11 @@ fun RiddleScreen(vm: DuoViewModel) {
                         }
                     }
                 } else {
-                    r.answers.forEach { m ->
-                        ChatBubble(
-                            m.nick ?: "ИИ",
-                            (m.text ?: "") + if (m.match == true) " ✓ засчитано" else if (m.wrong == true) " ✗ мимо" else "",
-                            mine = m.nick == me
-                        )
-                    }
                     val enabled = myTurn && !ansLocked && !r.paused && !r.finished
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         DuoTextField(
                             answer, { answer = it },
-                            if (r.finished) "Игра завершена" else if (myTurn) "Ваш вариант ответа на загадку..." else "Сейчас ход соперника",
+                            if (r.finished) "Игра завершена" else if (myTurn) "Ваш вариант ответа..." else "Сейчас ход соперника",
                             Modifier.weight(1f), enabled = enabled, onImeAction = {
                                 if (answer.isNotBlank() && enabled) { vm.controller.sendRiddleAnswer(answer); answer = "" }
                             }
@@ -202,8 +220,8 @@ fun RiddleScreen(vm: DuoViewModel) {
                     }
                 }
             }
+          }
         }
-        Spacer(Modifier.height(16.dp))
       }
 
     overlay?.let { ov ->

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -49,6 +51,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ru.tima.duelzagadok.ui.theme.DuoColors
+
+/**
+ * Поля ввода компактны на экранах режимов, которые должны влезть в экран
+ * без прокрутки страницы. Выставляется в [ModeScreen].
+ */
+val LocalCompactFields = androidx.compose.runtime.compositionLocalOf { false }
 
 @Composable
 fun LiquidBackground(modifier: Modifier = Modifier) {
@@ -94,7 +102,7 @@ fun AccentButton(
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier,
+        modifier = modifier.heightIn(min = 40.dp),
         shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = DuoColors.Accent,
@@ -102,8 +110,8 @@ fun AccentButton(
             disabledContainerColor = DuoColors.Card,
             disabledContentColor = DuoColors.Muted
         ),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
-    ) { Text(text, fontWeight = FontWeight.Bold, fontSize = 15.sp) }
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+    ) { Text(text, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
 }
 
 @Composable
@@ -117,11 +125,12 @@ fun GhostButton(
     // Кнопка-«призрак» из Haze-стекла: настоящий blur фона за кнопкой.
     Box(
         modifier = modifier
+            .heightIn(min = 40.dp)
             .duoGlass(shape, DuoGlassChipStyle)
             .border(1.dp, Color(0x33FFFFFF), shape)
             .clip(shape)
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
@@ -132,18 +141,18 @@ fun GhostButton(
 @Composable
 fun OkButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Button(
-        onClick = onClick, modifier = modifier, shape = RoundedCornerShape(14.dp),
+        onClick = onClick, modifier = modifier.heightIn(min = 40.dp), shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(containerColor = DuoColors.Ok, contentColor = Color(0xFF06210D)),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
     ) { Text(text, fontWeight = FontWeight.Bold) }
 }
 
 @Composable
 fun BadButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Button(
-        onClick = onClick, modifier = modifier, shape = RoundedCornerShape(14.dp),
+        onClick = onClick, modifier = modifier.heightIn(min = 40.dp), shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(containerColor = DuoColors.Bad, contentColor = Color.White),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
     ) { Text(text, fontWeight = FontWeight.Bold) }
 }
 
@@ -157,14 +166,48 @@ fun DuoTextField(
     imeAction: ImeAction = ImeAction.Done,
     onImeAction: () -> Unit = {},
     enabled: Boolean = true,
-    singleLine: Boolean = true
-) {
+    singleLine: Boolean = true,
+    compact: Boolean = LocalCompactFields.current
+): Unit {
+    if (compact) {
+        // Компактный вариант: настоящий инпут с min-height 40dp (по требованию
+        // «жёсткая высота только как min-height для кнопок/инпутов»).
+        androidx.compose.foundation.text.BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = modifier.heightIn(min = 40.dp),
+            enabled = enabled,
+            singleLine = singleLine,
+            textStyle = TextStyle(fontSize = 13.sp, color = DuoColors.Text),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(DuoColors.Accent),
+            keyboardOptions = KeyboardOptions(imeAction = imeAction),
+            keyboardActions = KeyboardActions(onDone = { onImeAction() }, onSend = { onImeAction() }),
+            decorationBox = { inner ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 40.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(DuoColors.Card)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    if (value.isEmpty()) {
+                        Text(placeholder, color = DuoColors.Muted, fontSize = 12.sp, maxLines = 1)
+                    }
+                    inner()
+                }
+            }
+        )
+        return
+    }
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier,
         enabled = enabled,
         singleLine = singleLine,
+        textStyle = TextStyle(fontSize = 16.sp, color = DuoColors.Text),
         placeholder = { Text(placeholder, color = DuoColors.Muted, fontSize = 14.sp) },
         visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(imeAction = imeAction),

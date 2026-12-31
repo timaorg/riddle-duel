@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -84,7 +85,7 @@ fun WordsScreen(vm: DuoViewModel) {
 
     Box(modifier = Modifier.fillMaxSize().background(if (flash) Color(0x22FF3B30) else Color.Transparent)) {
       ModeScreen(
-          widthFraction = 0.42f, maxWidth = 620.dp, horizontalPadding = 12.dp, verticalPadding = 6.dp,
+          widthFraction = 0.5f, maxWidth = 760.dp, horizontalPadding = 12.dp, verticalPadding = 6.dp,
           header = {
               Column(modifier = androidx.compose.ui.Modifier.fillMaxWidth()) {
                   ModeTopBar("Слова") { vm.controller.leaveToMenu(); vm.screen.value = DuoScreen.Home }
@@ -98,7 +99,6 @@ fun WordsScreen(vm: DuoViewModel) {
               }
           }
       ) { _, _ ->
-        Spacer(Modifier.height(8.dp))
         ScoreBoard(
             (r.players.getOrNull(0) ?: "Игрок 1") + " (1)",
             r.scores.getOrElse(0) { 0 },
@@ -106,20 +106,22 @@ fun WordsScreen(vm: DuoViewModel) {
             r.scores.getOrElse(1) { 0 },
             active0 = r.turn == 0, active1 = r.turn == 1
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Pill("Ход: ${r.players.getOrNull(r.turn) ?: "Игрок ${r.turn + 1}"}")
             Pill(if (reqLetter.isEmpty()) "Буква: любая" else "Буква: ${reqLetter.uppercase()}")
             Pill("Слов: ${r.usedWords.size}")
         }
-        Spacer(Modifier.height(8.dp))
-        GlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column {
-                var lastCount = remember { r.messages.size }
-                r.messages.forEach { m ->
-                    ChatBubble(m.nick ?: "", m.text ?: "", mine = m.nick == me, kind = m.kind)
+        Spacer(Modifier.height(6.dp))
+        GlassCard(modifier = Modifier.fillMaxWidth().weight(1f)) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                    r.messages.forEach { m ->
+                        ChatBubble(m.nick ?: "", m.text ?: "", mine = m.nick == me, kind = m.kind)
+                    }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+                Spacer(Modifier.height(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     DuoTextField(
                         input, { input = it },
                         if (myTurn) "Введите слово (город, машина, имя, название, страна)..." else "Сейчас ход соперника",
@@ -134,12 +136,13 @@ fun WordsScreen(vm: DuoViewModel) {
                 if (r.usedWords.isNotEmpty()) {
                     Text(
                         r.usedWords.joinToString(" · "),
-                        color = DuoColors.Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)
+                        color = DuoColors.Muted, fontSize = 11.sp,
+                        maxLines = 2,
+                        modifier = Modifier.padding(top = 4.dp)
                     )
                 }
             }
         }
-        Spacer(Modifier.height(16.dp))
       }
     }
 }

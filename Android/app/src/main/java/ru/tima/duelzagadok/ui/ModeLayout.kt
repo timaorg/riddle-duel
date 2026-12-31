@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,15 +16,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Компактный каркас экрана режима.
- *
- * Содержимое — центрированная колонка заданной доли ширины экрана (не шире
- * maxWidth): так экран выглядит собранно, а не растянутым на всю ширину.
- * Если передан [header], он рисуется на всю ширину экрана сверху (как шапка
- * режима на скриншотах), а остальное остаётся по центру.
- *
- * Внутрь передаются ширина колонки и высота экрана, чтобы содержимое
- * (например, доска шашек) могло подстроиться под них.
+ * Каркас экрана режима, строго вписанного в экран (аналог 100dvh + overflow: hidden):
+ * ничего не прокручивается целиком, а [header] занимает свою высоту,
+ * содержимое получает всё оставшееся место (как minmax(0, 1fr) + min-height: 0).
+ * Прокрутка допускается только внутри списка сообщений чата — на экранах режимов.
  */
 @Composable
 fun ModeScreen(
@@ -35,14 +28,15 @@ fun ModeScreen(
     horizontalPadding: Dp = 12.dp,
     verticalPadding: Dp = 6.dp,
     header: (@Composable () -> Unit)? = null,
-    content: @Composable ColumnScope.(columnWidth: Dp, screenHeight: Dp) -> Unit
+    content: @Composable ColumnScope.(columnWidth: Dp, contentHeight: Dp) -> Unit
 ) {
-    BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val screenW = maxWidth
         val screenH = maxHeight
         val byFraction = screenW * widthFraction
         val w = if (byFraction < maxWidth) byFraction else maxWidth
 
+        androidx.compose.runtime.CompositionLocalProvider(LocalCompactFields provides true) {
         Column(modifier = Modifier.fillMaxSize()) {
             if (header != null) {
                 Box(
@@ -51,20 +45,22 @@ fun ModeScreen(
                         .padding(horizontal = 14.dp, vertical = verticalPadding)
                 ) { header() }
             }
-            Box(
+            // weight(1f) без прокрутки: содержимое ужимается, а не вылезает за экран.
+            BoxWithConstraints(
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 contentAlignment = Alignment.TopCenter
             ) {
+                val contentH = maxHeight
                 Column(
                     modifier = Modifier
                         .fillMaxHeight()
                         .width(w)
-                        .verticalScroll(rememberScrollState())
                         .padding(horizontal = horizontalPadding, vertical = verticalPadding)
                 ) {
-                    content(w - horizontalPadding * 2, screenH)
+                    content(w - horizontalPadding * 2, contentH)
                 }
             }
+        }
         }
     }
 }
