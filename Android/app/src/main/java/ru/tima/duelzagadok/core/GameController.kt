@@ -117,6 +117,7 @@ class GameController(
         store.saveLastNick(nick)
     }
 
+    private var roleRetries = 0
     private var actingRole: Int? = null
     private fun actorRole(): Int = actingRole ?: myRole.value
 
@@ -1121,8 +1122,23 @@ class GameController(
         if (msg.senderId == "server") {
             val assigned = payload["assignedRole"]?.let { (it as? JsonPrimitive)?.content?.toIntOrNull() }
             if (assigned != null && assigned != myRole.value) {
+                // Сервер мог ещё держать наш старый слот и выдать противоположную роль.
+                // Просим нужную роль повторно, как веб-версия.
+                if (roleRetries < 5) {
+                    roleRetries++
+                    val wanted = myRole.value
+                    val key = sharedKey
+                    scope.launch {
+                        delay(900L * roleRetries)
+                        if (key.isNotEmpty() && sharedKey == key && myRole.value == wanted) {
+                            socket.connect(key, wanted, myNick.value)
+                        }
+                    }
+                    return
+                }
                 myRole.value = assigned
             }
+            roleRetries = 0
             val players = payload["players"]
             if (players is JsonArray) {
                 val fresh = MutableList<String?>(2) { null }
@@ -1136,7 +1152,10 @@ class GameController(
                 val s = shared.value
                 if (s != null) saveShared(s.copy(players = fresh))
             }
-            if (isHost()) announceRoomState()
+            if (isHost()) {
+                syncPlayersToRooms()
+                announceRoomState()
+            }
             // проверим, не пора ли гостю запустить режим
             maybeLaunchFromShared()
         } else {
@@ -1149,7 +1168,10 @@ class GameController(
                 fresh[if (role == 1) 1 else 0] = nick
                 saveShared(s.copy(players = fresh))
             }
-            if (isHost()) announceRoomState()
+            if (isHost()) {
+                syncPlayersToRooms()
+                announceRoomState()
+            }
         }
     }
 
@@ -1165,6 +1187,7 @@ class GameController(
         if (leftRole != null && leftRole != myRole.value) {
             pauseActiveGame()
         }
+        if (isHost()) syncPlayersToRooms()
     }
 
     fun syncPlayersToRooms() {
