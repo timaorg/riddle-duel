@@ -73,6 +73,7 @@ class GameController(
     private var activeModeKeyRef: String = ""
 
     var selectedMenuMode: Mode = Mode.Riddle
+    val chosenMode = MutableStateFlow<Mode?>(null)
     var pendingDuration: Int = 20
     var pendingLevel: String = "easy"
     var lastLaunchedModeSeq: Int = 0
@@ -86,6 +87,7 @@ class GameController(
     val events: SharedFlow<String> = _events
 
     init {
+        chosenMode.value = store.chosenMode()
         socket.onConnected = {
             connected.value = true
             sendHello()
@@ -361,6 +363,13 @@ class GameController(
     }
 
     // ===== навигация и выбор режима =====
+
+    /** Режим выбран в окне выбора; сохраняется до следующего выбора. */
+    fun chooseMode(mode: Mode) {
+        chosenMode.value = mode
+        selectedMenuMode = mode
+        store.saveChosenMode(mode)
+    }
 
     fun selectMode(mode: Mode) {
         selectedMenuMode = mode

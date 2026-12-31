@@ -31,6 +31,7 @@ import ru.tima.duelzagadok.ui.screens.HubScreen
 import ru.tima.duelzagadok.ui.screens.ProfileScreen
 import ru.tima.duelzagadok.ui.screens.RequestsScreen
 import ru.tima.duelzagadok.ui.screens.RiddleScreen
+import ru.tima.duelzagadok.ui.screens.SelectModeScreen
 import ru.tima.duelzagadok.ui.screens.SettingsScreen
 import ru.tima.duelzagadok.ui.screens.TodScreen
 import ru.tima.duelzagadok.ui.screens.WatchScreen
@@ -41,7 +42,7 @@ import androidx.compose.foundation.background
 
 enum class DuoScreen {
     Home, Menu, Game, Words, Checkers, TruthOrDare, Watch,
-    Profile, Auth, Settings, Friends, Requests, Chat
+    SelectMode, Profile, Auth, Settings, Friends, Requests, Chat
 }
 
 @Composable
@@ -88,6 +89,7 @@ fun DuoVersusRoot() {
                 ) { target ->
                     when (target) {
                         DuoScreen.Home -> HomeHubScreen(vm)
+                        DuoScreen.SelectMode -> SelectModeScreen(vm)
                         DuoScreen.Menu -> HubScreen(vm)
                         DuoScreen.Game -> RiddleScreen(vm)
                         DuoScreen.Words -> WordsScreen(vm)

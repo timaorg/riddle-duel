@@ -9,8 +9,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.Color as UiColor
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -38,7 +43,7 @@ enum class PetKind(val title: String) {
  * нотки/звёздочки и тень. Кот/Лис/Робот остаются процедурными.
  */
 @Composable
-fun HubPet(kind: PetKind, modifier: Modifier = Modifier) {
+fun HubPet(kind: PetKind, angry: Boolean = false, modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "pet")
     val beat by transition.animateFloat(
         initialValue = 0f,
@@ -79,6 +84,17 @@ fun HubPet(kind: PetKind, modifier: Modifier = Modifier) {
             }
             // Настоящая 3D-модель панды с родной анимацией (GLB, Filament).
             Panda3DView(modifier = Modifier.fillMaxSize())
+            // Реакция на клик: панда «злится» — красная злая отметка над головой.
+            if (angry) {
+                Text(
+                    "💢",
+                    fontSize = 42.sp,
+                    color = UiColor(0xFFFF4D4D),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(28.dp)
+                )
+            }
         }
         return
     }

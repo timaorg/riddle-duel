@@ -55,9 +55,17 @@ class RoomStore(context: Context) {
         fun wordsKey(key: String) = "mode:words:v1:room:$key"
         fun todKey(key: String) = "mode:tod:v1:room:$key"
         fun watchKey(key: String) = "mode:watch:v1:room:$key"
+        const val CHOSEN_MODE = "duel_chosen_mode"
         const val SESSION_ROOM = "duel_session_room"
         const val LAST_NICK = "duel_last_nick"
         const val BANNED_ROOMS = "duel_banned_rooms"
+    }
+
+    /** Выбранный в окне выбора режим (переживает перезапуск приложения). */
+    fun chosenMode(): Mode? = prefs.getString(CHOSEN_MODE, null)?.let { id -> Mode.entries.firstOrNull { it.id == id } }
+
+    fun saveChosenMode(mode: Mode) {
+        prefs.edit().putString(CHOSEN_MODE, mode.id).apply()
     }
 
     fun saveSession(key: String, role: Int, nick: String) {

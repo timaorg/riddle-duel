@@ -35,6 +35,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import ru.tima.duelzagadok.core.Mode
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,6 +73,20 @@ fun HomeHubScreen(vm: DuoViewModel) {
     val profile by vm.account.profile.collectAsState()
     var friends by remember { mutableStateOf<List<FriendItem>>(emptyList()) }
     var petIndex by remember { mutableStateOf(0) }
+    val chosenMode by vm.controller.chosenMode.collectAsState()
+    var lastTapAt by remember { mutableStateOf(0L) }
+    // 3D-модели питомцев: пока есть только панда. Остальные (Кот/Лис/Робот)
+    // подключатся, когда пользователь пришлёт их GLB-модели.
+    val availablePets = remember { listOf(PetKind.Panda) }
+    var angryTick by remember { mutableStateOf(0) }
+    var showAngry by remember { mutableStateOf(false) }
+    LaunchedEffect(angryTick) {
+        if (angryTick > 0) {
+            showAngry = true
+            kotlinx.coroutines.delay(1400)
+            showAngry = false
+        }
+    }
 
     LaunchedEffect(user?.uid) {
         if (user == null) { friends = emptyList(); return@LaunchedEffect }
@@ -81,13 +98,28 @@ fun HomeHubScreen(vm: DuoViewModel) {
         ?: user?.email?.substringBefore("@") ?: "войдите в аккаунт"
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Панда — по центру всего экрана, за панелями
+        // Панда — по центру всего экрана, за панелями.
+        // 1 тап — реакция и смена анимации; 2 тапа за 1.5 с — смена питомца.
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            val kinds = PetKind.entries
-            val kind = kinds[petIndex % kinds.size]
+            val kind = availablePets[petIndex % availablePets.size]
             HubPet(
                 kind = kind,
-                modifier = Modifier.size(300.dp)
+                angry = showAngry,
+                modifier = Modifier
+                    .size(300.dp)
+                    .pointerInput(Unit) {
+                        detectTapGestures {
+                            val now = System.currentTimeMillis()
+                            if (now - lastTapAt <= 1500L) {
+                                if (availablePets.size > 1) petIndex++
+                                lastTapAt = 0L
+                            } else {
+                                lastTapAt = now
+                                angryTick++
+                                pandaPetTap()
+                            }
+                        }
+                    }
             )
         }
 
@@ -103,7 +135,7 @@ fun HomeHubScreen(vm: DuoViewModel) {
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 RailItem(Icons.Filled.PlayArrow, "Играть", selected = true) {
-                    vm.screen.value = DuoScreen.Menu
+                    vm.screen.value = DuoScreen.Home
                 }
                 RailItem(Icons.Filled.Person, "Профиль") { vm.screen.value = DuoScreen.Profile }
                 RailItem(Icons.Filled.People, "Друзья") { vm.screen.value = DuoScreen.Friends }
@@ -189,7 +221,7 @@ fun HomeHubScreen(vm: DuoViewModel) {
 
             Spacer(Modifier.width(12.dp))
             Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                // ===== КНОПКИ СПРАВА ВНИЗУ =====
+                // ===== ПЛАШКА РЕЖИМА + КНОПКА ИГРАТЬ СПРАВА ВНИЗУ =====
                 Column(
                     modifier = Modifier.align(Alignment.BottomEnd),
                     horizontalAlignment = Alignment.End,
@@ -197,12 +229,21 @@ fun HomeHubScreen(vm: DuoViewModel) {
                 ) {
                     Box(
                         modifier = Modifier
-                            .duoGlass(RoundedCornerShape(12.dp), DuoGlassChipStyle)
-                            .border(1.dp, Color(0x55FFFFFF), RoundedCornerShape(12.dp))
-                            .clickable { petIndex++ }
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                            .width(230.dp)
+                            .height(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xB3101226))
+                            .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text("🎲  ПОМЕНЯТЬ ПИТОМЦА", color = Color(0xFFE8ECFF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            chosenMode?.let { modeTitle(it).uppercase() } ?: "ВЫБЕРИТЕ РЕЖИМ",
+                            color = if (chosenMode != null) Color(0xFF9CF0A0) else Color(0xFFB9C0E0),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 0.5.sp,
+                            maxLines = 1
+                        )
                     }
                     Box(
                         modifier = Modifier
@@ -211,7 +252,19 @@ fun HomeHubScreen(vm: DuoViewModel) {
                             .clip(RoundedCornerShape(14.dp))
                             .background(Brush.verticalGradient(listOf(playOrangeTop, playOrangeBottom)))
                             .border(1.5.dp, Color(0x88FFD9A8), RoundedCornerShape(14.dp))
-                            .clickable { vm.screen.value = DuoScreen.Menu },
+                            .clickable {
+                                val mode = chosenMode
+                                if (mode == null) {
+                                    vm.screen.value = DuoScreen.SelectMode
+                                } else {
+                                    // Второй тап: создаём комнату и запускаем матч в выбранном режиме.
+                                    val n = vm.controller.myNick.value.ifEmpty { nick }.ifEmpty { "Игрок 1" }
+                                    if (vm.controller.shared.value == null) {
+                                        vm.controller.createRoom(n, mode, "easy", 20, launchRiddle = false)
+                                    }
+                                    vm.controller.selectMode(mode)
+                                }
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -259,4 +312,12 @@ private fun RailItem(
             maxLines = 1
         )
     }
+}
+
+private fun modeTitle(mode: Mode): String = when (mode) {
+    Mode.Riddle -> "Загадки"
+    Mode.Checkers -> "Шашки"
+    Mode.Words -> "Слова"
+    Mode.TruthOrDare -> "Правда или действие"
+    Mode.Watch -> "Смотреть вместе"
 }

@@ -136,6 +136,12 @@ private object PandaFilament {
 
     fun pause() { controller?.stop() }
     fun resume() { if (currentView != null) controller?.start() }
+    fun nextAnimation() { controller?.nextAnimation() }
+}
+
+/** Один тап по 3D-питомцу: реакция (шаг назад, тряска головой) и смена танца. */
+fun pandaPetTap() {
+    PandaFilament.nextAnimation()
 }
 
 private class PandaFilamentController(
@@ -162,6 +168,13 @@ private class PandaFilamentController(
     private var lastRenderNanos = 0L
     private var started = false
     private var released = false
+    private var danceAnimIndices: List<Int> = listOf(0)
+    private var danceVariant = 0
+    private var reactionAnimIndex = -1
+    private var reactionRequested = false
+    private var reactionEndNanos = 0L
+    private var inReaction = false
+    private var currentAnimIndex = 0
 
     private val surfaceCallback = object : UiHelper.RendererCallback {
         override fun onNativeWindowChanged(surface: Surface) {
@@ -292,7 +305,19 @@ private class PandaFilamentController(
             rl.loadResources(a)
             a.releaseSourceData()
             s.addEntities(a.entities)
-            animator = a.instance.animator
+            val anim = a.instance.animator
+            animator = anim
+            runCatching {
+                val names = (0 until anim.animationCount).map { anim.getAnimationName(it) }
+                val base = names.indexOfFirst { it == "mixamo.com" }.let { if (it >= 0) it else 0 }
+                val mirror = names.indexOfFirst { it == "dance_mirror" }
+                danceAnimIndices = buildList {
+                    add(base)
+                    if (mirror >= 0) add(mirror)
+                }
+                reactionAnimIndex = names.indexOfFirst { it == "reaction" }
+                currentAnimIndex = danceAnimIndices[0]
+            }
 
             val uh = UiHelper(UiHelper.ContextErrorPolicy.DONT_CHECK)
             uh.isOpaque = false
@@ -319,6 +344,13 @@ private class PandaFilamentController(
         }
     }
 
+    /** Тап по питомцу: короткая реакция (шаг назад + тряска головой), затем танец меняется. */
+    fun nextAnimation() {
+        val size = danceAnimIndices.size
+        if (size > 0) danceVariant = (danceVariant + 1) % size
+        reactionRequested = true
+    }
+
     fun start() {
         if (released || started) return
         started = true
@@ -343,10 +375,29 @@ private class PandaFilamentController(
         try {
             animator?.let { a ->
                 if (a.animationCount > 0) {
+                    if (reactionRequested) {
+                        reactionRequested = false
+                        if (reactionAnimIndex >= 0) {
+                            inReaction = true
+                            currentAnimIndex = reactionAnimIndex
+                            animationStartNanos = frameTimeNanos
+                            val rd = a.getAnimationDuration(reactionAnimIndex)
+                            reactionEndNanos = frameTimeNanos + (rd * 1_000_000_000f).toLong()
+                        } else {
+                            currentAnimIndex = danceAnimIndices[danceVariant % danceAnimIndices.size]
+                            animationStartNanos = frameTimeNanos
+                        }
+                    }
+                    if (inReaction && frameTimeNanos >= reactionEndNanos) {
+                        inReaction = false
+                        currentAnimIndex = danceAnimIndices[danceVariant % danceAnimIndices.size]
+                        animationStartNanos = frameTimeNanos
+                    }
                     if (animationStartNanos == 0L) animationStartNanos = frameTimeNanos
-                    val dur = a.getAnimationDuration(0).takeIf { it > 0.001f } ?: DEFAULT_ANIMATION
-                    val t = ((frameTimeNanos - animationStartNanos) / 1_000_000_000f) % dur
-                    a.applyAnimation(0, t)
+                    val dur = a.getAnimationDuration(currentAnimIndex).takeIf { it > 0.001f } ?: DEFAULT_ANIMATION
+                    val raw = (frameTimeNanos - animationStartNanos) / 1_000_000_000f
+                    val t = if (inReaction) raw.coerceAtMost(dur) else raw % dur
+                    a.applyAnimation(currentAnimIndex, t)
                     a.updateBoneMatrices()
                 }
             }
