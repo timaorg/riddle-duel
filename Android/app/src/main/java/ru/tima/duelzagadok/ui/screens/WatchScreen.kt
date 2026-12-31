@@ -193,11 +193,20 @@ fun WatchScreen(vm: DuoViewModel) {
                 if (yt != null) {
                     AndroidView(
                         factory = { ctx ->
+                            // 13.x сама инициализирует плеер с origin = пакет приложения,
+                            // поэтому YouTube больше не отвечает ошибкой 152-4.
                             val view = YouTubePlayerView(ctx)
                             ytView = view
                             view
                         },
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize(),
+                        onRelease = { view ->
+                            // Уходя с экрана, освобождаем WebView, чтобы видео не звучало в фоне.
+                            runCatching { view.release() }
+                            if (ytView === view) ytView = null
+                            ytReady = false
+                            ytPlayer = null
+                        }
                     )
                 } else if (vid != null) {
                     AndroidView(
