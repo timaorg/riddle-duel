@@ -116,7 +116,8 @@ class GameController(
         store.saveLastNick(nick)
     }
 
-    private fun actorRole(): Int = myRole.value
+    private var actingRole: Int? = null
+    private fun actorRole(): Int = actingRole ?: myRole.value
 
     private fun actorNick(): String {
         val sharedRoom = shared.value
@@ -1239,11 +1240,12 @@ class GameController(
 
     private fun applyGuestIntent(action: String, data: JsonObject) {
         val prevRole = myRole.value
-        // намерение всегда считается от гостя
-        val guestRole = 1
+        val prevActing = actingRole
+        // Намерение пришло от гостя: хост применяет его у себя как хост,
+        // но все проверки роли и подписи должны видеть гостя.
         try {
-            // временно подменяем роль для расчётов actorNick/actorRole
-            myRole.value = guestRole
+            myRole.value = 0
+            actingRole = 1
             when (action) {
                 "riddleTalk" -> sendTalk(data.str("text"))
                 "riddleAnswer" -> sendRiddleAnswer(data.str("text"))
@@ -1290,6 +1292,7 @@ class GameController(
             }
         } finally {
             myRole.value = prevRole
+            actingRole = prevActing
         }
     }
 
