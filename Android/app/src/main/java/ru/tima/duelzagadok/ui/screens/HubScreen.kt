@@ -118,14 +118,14 @@ fun HubScreen(vm: DuoViewModel) {
         if (shared == null && (myRole == 0 || vm.controller.sharedKey.isEmpty())) {
             val n = vm.controller.myNick.value.ifEmpty { nick }
             vm.controller.createRoom(n, chosenMode ?: Mode.Riddle, "easy", 20, launchRiddle = false)
-            vm.controller.choosePet(chosenPet.ifEmpty { "panda" })
+            vm.controller.choosePet(chosenPet.ifEmpty { "cat" })
         }
     }
 
     // Гость сообщает свой питомец хосту, как только получил комнату.
     LaunchedEffect(myRole, shared?.key) {
         if (myRole == 1 && shared != null) {
-            vm.controller.choosePet(chosenPet.ifEmpty { "panda" })
+            vm.controller.choosePet(chosenPet.ifEmpty { "cat" })
             vm.controller.choosePetAnim(chosenPetAnim.ifEmpty { "idle" })
             vm.controller.choosePetOutfit(chosenPetOutfit)
         }

@@ -6,7 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import ru.tima.duelzagadok.R
 
-/** Все питомцы — настоящие 3D-модели (GLB) с анимациями танца и реакции. */
+/** Все питомцы — живые 3D-модели (GLB) со скелетом, действиями и эмоциями. */
 enum class PetKind(
     val id: String,
     val title: String,
@@ -14,30 +14,34 @@ enum class PetKind(
     /** Низ модели по Y в координатах модели (ноги). */
     val footY: Float,
     /** Высота модели в координатах модели. */
-    val modelHeight: Float
+    val modelHeight: Float,
+    /** Модель из набора Vuena: у неё есть наряды и полный набор действий. */
+    val vuena: Boolean = false
 ) {
-    Panda("panda", "Панда", R.raw.panda_dance, 0f, 1.96f),
-    Zebra("zebra", "Зебра", R.raw.pet_zebra, -1f, 2.0f),
-    Wolf("wolf", "Волк", R.raw.pet_wolf, -1f, 2.0f),
-    SmallLion("small_lion", "Львёнок", R.raw.pet_small_lion, -1f, 2.0f),
-    Raccoon("raccoon", "Енот", R.raw.pet_raccoon, -1f, 2.0f),
-    Ostrich("ostrich", "Страус", R.raw.pet_ostrich, -1f, 2.0f),
-    Mole("mole", "Крот", R.raw.pet_mole, -1f, 2.0f),
-    Lion("lion", "Лев", R.raw.pet_lion, -1f, 2.0f),
-    Kangaroo("kangaroo", "Кенгуру", R.raw.pet_kangaroo, -1f, 2.0f),
-    Giraffe("giraffe", "Жираф", R.raw.pet_giraffe, -1f, 2.0f),
-    Donkey("donkey", "Осёл", R.raw.pet_donkey, -1f, 2.0f),
-    Dog("dog", "Собака", R.raw.pet_dog, -1f, 2.0f),
-    Chameleon("chameleon", "Хамелеон", R.raw.pet_chameleon, -1f, 2.0f),
-    Bull("bull", "Бык", R.raw.pet_bull, -1f, 2.0f),
-    Beaver("beaver", "Бобр", R.raw.pet_beaver, -1f, 2.0f),
-    Bear("bear", "Медведь", R.raw.pet_bear, -1f, 2.0f),
-    Cat("cat", "Кот", R.raw.pet_cat, 0f, 0.562f),
-    Fox("fox", "Лиса", R.raw.pet_fox, 0f, 0.641f),
-    Owl("owl", "Сова", R.raw.pet_owl, 0f, 0.637f);
+    Cat("cat", "Кот", R.raw.pet_cat, 0f, 0.562f, vuena = true),
+    Fox("fox", "Лиса", R.raw.pet_fox, 0f, 0.641f, vuena = true),
+    Owl("owl", "Сова", R.raw.pet_owl, 0f, 0.637f, vuena = true),
+    Corgi("corgi", "Корги", R.raw.pet_corgi, -4.752f, 404.373f),
+    Dingo("dingo", "Динго", R.raw.pet_dingo, -0.048f, 4.098f),
+    Hare("hare", "Заяц", R.raw.pet_hare, -0.048f, 5.405f),
+    Hedgehog("hedgehog", "Ёжик", R.raw.pet_hedgehog, -0.048f, 4.487f),
+    Koala("koala", "Коала", R.raw.pet_koala, -0.048f, 4.098f),
+    Lion("lion", "Лев", R.raw.pet_lion, -0.048f, 4.154f),
+    Tiger("tiger", "Тигр", R.raw.pet_tiger, -0.048f, 4.721f),
+    Zebra("zebra", "Зебра", R.raw.pet_zebra, -0.048f, 4.368f),
+    Ostrich("ostrich", "Страус", R.raw.pet_ostrich, -0.048f, 3.769f),
+    Mole("mole", "Крот", R.raw.pet_mole, -0.048f, 3.748f),
+    Beaver("beaver", "Бобр", R.raw.pet_beaver, -0.048f, 4.169f),
+    Bull("bull", "Бык", R.raw.pet_bull, -0.048f, 3.748f),
+    Elephant("elephant", "Слон", R.raw.pet_elephant, -0.048f, 3.748f),
+    RedPanda("red_panda", "Красная панда", R.raw.pet_red_panda, -4.752f, 374.744f),
+    Chihuahua("chihuahua", "Чихуахуа", R.raw.pet_chihuahua, -0.048f, 4.610f),
+    Squirrel("squirrel", "Белка", R.raw.pet_squirrel, -0.048f, 4.851f),
+    GlassFrog("glass_frog", "Лягушка", R.raw.pet_glass_frog, -0.055f, 3.755f),
+    Penguin("penguin", "Пингвин", R.raw.pet_penguin, -0.048f, 3.748f);
 
-    /** Живой питомец с настоящим скелетом (Vuena): у него есть действия, а не только танец. */
-    val living: Boolean get() = this == Cat || this == Fox || this == Owl
+    /** Все питомцы — живые, с настоящим скелетом и действиями. */
+    val living: Boolean get() = true
 
     companion object {
         fun byId(id: String?): PetKind =
@@ -54,13 +58,13 @@ data class StagePet(
     val kind: PetKind,
     val x: Float = 0f,
     val scale: Float = 1f,
-    /** Анимация покоя: idle/dance/waltz/lezginka/somersault/sleep. */
+    /** Текущий клип: idle/walk/sit/sleep/eat/happy/sad/hungry/angry/curious/sleepy. */
     val anim: String = "idle",
     /** Наряд: ""/hat/cap/glasses/scarf. */
     val outfit: String = ""
 )
 
-/** Танцующий 3D-питомец в главном меню. */
+/** Живой 3D-питомец на сцене (лобби, гардероб, комната). */
 @Composable
 fun HubPet(
     kind: PetKind,

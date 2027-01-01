@@ -101,7 +101,7 @@ fun HomeHubScreen(vm: DuoViewModel) {
         vm.friends.friendsFlow().collectLatest { friends = it }
     }
 
-    // Самостоятельная жизнь питомца (только для живых моделей Vuena).
+    // Самостоятельная жизнь питомца (работает для всех живых моделей).
     // Работает, пока игрок не выбрал конкретное действие в гардеробе (anim != idle).
     LaunchedEffect(pet.living, pet.id, petAnim) {
         if (!pet.living) { lifeAnim = ""; return@LaunchedEffect }
@@ -124,8 +124,9 @@ fun HomeHubScreen(vm: DuoViewModel) {
             petSetAnim(0, moodAnim); lifeAnim = moodAnim
             delay(6_000)
             if (care.energy < 35) {
-                // Устал — сидит.
-                petSetAnim(0, "sit"); lifeAnim = "sit"
+                // Устал — отдыхает (у Vuena есть «сидеть», у Gobkit — покой).
+                val rest = if (pet.vuena) "sit" else "idle"
+                petSetAnim(0, rest); lifeAnim = rest
                 delay(7_000)
                 continue
             }
@@ -140,8 +141,9 @@ fun HomeHubScreen(vm: DuoViewModel) {
                 delay(85)
             }
             delay(350)
-            // Сесть отдохнуть.
-            petSetAnim(0, "sit"); lifeAnim = "sit"
+            // Отдохнуть.
+            val rest = if (pet.vuena) "sit" else "idle"
+            petSetAnim(0, rest); lifeAnim = rest
             delay(5_000)
             val mood2 = vm.controller.petCare.value.emotion()
             petSetAnim(0, mood2); lifeAnim = mood2
@@ -352,7 +354,7 @@ fun HomeHubScreen(vm: DuoViewModel) {
                             Spacer(Modifier.height(5.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                 CareChip("Корм") { vm.controller.petFeed(); petTrigger(0, "eat") }
-                                CareChip("Гладить") { vm.controller.petPet(); petTrigger(0, "call") }
+                                CareChip("Гладить") { vm.controller.petPet(); petTrigger(0, "happy") }
                                 CareChip("Спать") { vm.controller.petSleep(); petTrigger(0, "sleep") }
                             }
                         }

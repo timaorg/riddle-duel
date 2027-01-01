@@ -136,27 +136,41 @@ fun WardrobeScreen(vm: DuoViewModel) {
                     Spacer(Modifier.height(4.dp))
                     WrapChips(
                         items = PetKind.entries.sortedBy { if (it.living) 0 else 1 }.map { it.id to it.title },
-                        selected = chosenPet.ifEmpty { "panda" }
+                        selected = chosenPet.ifEmpty { "cat" }
                     ) { id -> vm.controller.choosePet(id) }
                     Spacer(Modifier.height(10.dp))
-                    SectionTitle(if (pet.living) "Действия" else "Анимация")
+                    SectionTitle("Действия")
                     Spacer(Modifier.height(4.dp))
                     WrapChips(
-                        items = if (pet.living) PET_LIVING_ANIMS else PET_ANIMS,
+                        items = petActionsFor(pet),
                         selected = chosenAnim.ifEmpty { "idle" }
                     ) { anim ->
                         vm.controller.choosePetAnim(anim)
                         petSetAnim(0, anim)
                     }
-                    Spacer(Modifier.height(10.dp))
-                    SectionTitle("Наряд")
-                    Spacer(Modifier.height(4.dp))
-                    WrapChips(
-                        items = PET_OUTFITS,
-                        selected = chosenOutfit
-                    ) { outfit ->
-                        vm.controller.choosePetOutfit(outfit)
-                        petSetOutfit(0, outfit)
+                    if (pet.living) {
+                        Spacer(Modifier.height(10.dp))
+                        SectionTitle("Эмоции")
+                        Spacer(Modifier.height(4.dp))
+                        WrapChips(
+                            items = PET_EMOTIONS,
+                            selected = chosenAnim
+                        ) { emotion ->
+                            vm.controller.choosePetAnim(emotion)
+                            petSetAnim(0, emotion)
+                        }
+                    }
+                    if (pet.vuena) {
+                        Spacer(Modifier.height(10.dp))
+                        SectionTitle("Наряд")
+                        Spacer(Modifier.height(4.dp))
+                        WrapChips(
+                            items = PET_OUTFITS,
+                            selected = chosenOutfit
+                        ) { outfit ->
+                            vm.controller.choosePetOutfit(outfit)
+                            petSetOutfit(0, outfit)
+                        }
                     }
                     if (pet.living) {
                         Spacer(Modifier.height(12.dp))
@@ -184,9 +198,9 @@ fun WardrobeScreen(vm: DuoViewModel) {
                             }
                             val clip = when (action) {
                                 "feed" -> "eat"
-                                "play" -> "jump"
+                                "play" -> "happy"
                                 "sleep" -> "sleep"
-                                else -> "call"
+                                else -> "happy"
                             }
                             petTrigger(0, clip)
                         }

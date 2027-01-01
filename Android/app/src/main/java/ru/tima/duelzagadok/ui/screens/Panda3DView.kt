@@ -101,7 +101,7 @@ private class PetViewRef {
 private object PetFilament {
     private var controller: Pet3DController? = null
     private var currentView: TextureView? = null
-    private var pendingStage: List<StagePet> = listOf(StagePet(PetKind.Panda))
+    private var pendingStage: List<StagePet> = listOf(StagePet(PetKind.Cat))
 
     fun setStage(stage: List<StagePet>) {
         pendingStage = stage
@@ -194,16 +194,13 @@ private const val PET_RUN = "run"
 private const val PET_HIT = "hit"
 private const val PET_FLY = "fly"
 // Эмоции (клипы, собранные из поз модели: уши/голова/хвост/веки/пасть)
-val PET_EMOTIONS: List<String> = listOf("happy", "sad", "hungry", "angry", "curious", "sleepy")
-
-/** Доступные анимации питомца (кнопки в гардеробе и в круге клика). */
-val PET_ANIMS: List<Pair<String, String>> = listOf(
-    "idle" to "Покой",
-    "dance" to "Танец",
-    "waltz" to "Вальс",
-    "lezginka" to "Лезгинка",
-    "somersault" to "Сальто",
-    "sleep" to "Спать"
+val PET_EMOTIONS: List<Pair<String, String>> = listOf(
+    "happy" to "Радость",
+    "sad" to "Грусть",
+    "hungry" to "Голоден",
+    "angry" to "Злость",
+    "curious" to "Любопытство",
+    "sleepy" to "Сонный"
 )
 
 /** Действия живого питомца (модели Vuena: кот, лиса, сова). */
@@ -218,6 +215,22 @@ val PET_LIVING_ANIMS: List<Pair<String, String>> = listOf(
     "run" to "Бег",
     "hit" to "Обиделся"
 )
+
+/** Действия Gobkit-питомцев (у них нет отдельного «сидеть»). */
+val PET_GOB_ANIMS: List<Pair<String, String>> = listOf(
+    "idle" to "Покой",
+    "sleep" to "Спать",
+    "walk" to "Гулять",
+    "run" to "Бег",
+    "jump" to "Прыжок",
+    "eat" to "Есть",
+    "call" to "Голос",
+    "hit" to "Кусь"
+)
+
+/** Список действий для конкретного питомца. */
+fun petActionsFor(kind: PetKind): List<Pair<String, String>> =
+    if (kind.vuena) PET_LIVING_ANIMS else PET_GOB_ANIMS
 
 /** Наряды питомца. */
 val PET_OUTFITS: List<Pair<String, String>> = listOf(

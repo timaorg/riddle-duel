@@ -39,16 +39,34 @@ enum class Mode(val id: String, val prefix: String) {
 
 data class OverlayResult(val correct: Boolean, val answer: String, val custom: String, val seq: Int)
 
-/** Живые питомцы (Vuena) и их действия. */
-private val LIVING_PETS = setOf("cat", "fox", "owl")
-private val LIVING_ANIMS = setOf(
-    "idle", "sit", "sleep", "walk", "jump", "eat", "call", "run", "hit", "fly", "idle_alt"
+/** Живые питомцы (Vuena + Gobkit) и их действия. */
+private val LIVING_PETS = setOf(
+    "cat", "fox", "owl",
+    "corgi", "dingo", "hare", "hedgehog", "koala", "lion", "tiger", "zebra",
+    "ostrich", "mole", "beaver", "bull", "elephant", "red_panda", "chihuahua",
+    "squirrel", "glass_frog", "penguin"
+)
+/** Модели Vuena: у них есть наряды, «сидеть» и полёт совы. */
+private val VUENA_PETS = setOf("cat", "fox", "owl")
+private val VUENA_ANIMS = setOf(
+    "idle", "sit", "sleep", "walk", "jump", "eat", "call", "run", "hit", "fly", "idle_alt",
+    "happy", "sad", "hungry", "angry", "curious", "sleepy", "reaction"
+)
+/** Модели Gobkit: «сидеть» и полёта нет, зато есть бег, кусь и те же эмоции. */
+private val GOB_ANIMS = setOf(
+    "idle", "sleep", "walk", "run", "jump", "eat", "call", "hit", "reaction",
+    "happy", "sad", "hungry", "angry", "curious", "sleepy"
 )
 private val DANCE_ANIMS = setOf("idle", "dance", "waltz", "lezginka", "somersault", "sleep")
 
-private fun sanitizePetAnim(petId: String, anim: String): String =
-    if (petId in LIVING_PETS) anim.takeIf { it in LIVING_ANIMS } ?: "idle"
-    else anim.takeIf { it in DANCE_ANIMS } ?: "idle"
+private fun sanitizePetAnim(petId: String, anim: String): String {
+    val allowed = when (petId) {
+        in VUENA_PETS -> VUENA_ANIMS
+        in LIVING_PETS -> GOB_ANIMS
+        else -> DANCE_ANIMS
+    }
+    return anim.takeIf { it in allowed } ?: "idle"
+}
 
 /**
  * Контроллер комнаты: общая комната (меню), пять режимов, роль хост/гость,
@@ -113,6 +131,13 @@ class GameController(
             store.saveChosenPet("cat")
             chosenPetAnim.value = "idle"
             store.savePetAnim("idle")
+        }
+        // Старые id (волк, панда, медведь и т.п.) после обновления больше не существуют —
+        // переводим сохранённый выбор на живого кота.
+        val fixedPet = chosenPet.value.takeIf { it in LIVING_PETS } ?: "cat"
+        if (fixedPet != chosenPet.value) {
+            chosenPet.value = fixedPet
+            store.saveChosenPet(fixedPet)
         }
         val fixedAnim = sanitizePetAnim(chosenPet.value, chosenPetAnim.value)
         if (fixedAnim != chosenPetAnim.value) {
@@ -192,7 +217,7 @@ class GameController(
 
     /** Выбор питомца игроком: сохраняем локально и отдаём в общую комнату. */
     fun choosePet(id: String) {
-        val clean = id.ifEmpty { "panda" }
+        val clean = id.ifEmpty { "cat" }
         chosenPet.value = clean
         store.saveChosenPet(clean)
         // Смена типа питомца может оставить анимацию, которой у новой модели нет.
@@ -325,7 +350,7 @@ class GameController(
                 "watch" to makeDistinctRoomId("WCH")
             ),
             players = listOf(myNick.value, null),
-            pets = listOf(chosenPet.value.ifEmpty { "panda" }, null),
+            pets = listOf(chosenPet.value.ifEmpty { "cat" }, null),
             petAnims = listOf(chosenPetAnim.value.ifEmpty { "idle" }, null),
             petOutfits = listOf(chosenPetOutfit.value, null),
             selectedMode = if (launchRiddle) "riddle" else null,
@@ -467,7 +492,7 @@ class GameController(
         val extra = mapOf(
             "nick" to JsonPrimitive(myNick.value.ifEmpty { "Игрок" }),
             "role" to JsonPrimitive(myRole.value),
-            "pet" to JsonPrimitive(chosenPet.value.ifEmpty { "panda" })
+            "pet" to JsonPrimitive(chosenPet.value.ifEmpty { "cat" })
         )
         socket.sendState("hello", extra)
         if (isHost()) announceRoomState()
@@ -1600,7 +1625,7 @@ class GameController(
                 "setPet" -> {
                     val s = shared.value
                     if (s != null) {
-                        val id = data.str("pet").ifEmpty { "panda" }
+                        val id = data.str("pet").ifEmpty { "cat" }
                         val pets = s.pets.toMutableList()
                         while (pets.size < 2) pets.add(null)
                         pets[1] = id
