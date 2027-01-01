@@ -7,8 +7,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -77,7 +83,8 @@ fun DuoVersusRoot() {
         } else {
             CompositionLocalProvider(LocalDuoHazeState provides hazeState) {
                 HubBackground(modifier = Modifier.hazeSource(hazeState))
-                Box(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
+                Box(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                AdaptiveScreenBox {
                 AnimatedContent(
                     targetState = screen,
                     transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(160)) },
@@ -133,6 +140,39 @@ fun DuoVersusRoot() {
                     }
                 }
                 }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Адаптивный масштаб интерфейса под фактическую область экрана.
+ * Вёрстка рассчитана на «эталонный» экран OnePlus 15 (~800x430 dp с учётом
+ * выреза и системных панелей): на таких и больших экранах масштаб 1:1,
+ * на меньших — пропорционально уменьшаем плотность, чтобы всё содержимое
+ * помещалось целиком. Системный масштаб шрифта не разрывает раскладку:
+ * sp масштабируются вместе с интерфейсом (fontScale = 1).
+ */
+private const val DESIGN_WIDTH_DP = 800f
+private const val DESIGN_HEIGHT_DP = 430f
+
+@Composable
+private fun AdaptiveScreenBox(content: @Composable () -> Unit) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val base = LocalDensity.current
+        val wPx = with(base) { maxWidth.toPx() }
+        val hPx = with(base) { maxHeight.toPx() }
+        val scale = minOf(
+            maxWidth.value / DESIGN_WIDTH_DP,
+            maxHeight.value / DESIGN_HEIGHT_DP
+        ).coerceIn(0.55f, 1.0f)
+        val scaled = Density(base.density * scale, fontScale = 1f)
+        CompositionLocalProvider(LocalDensity provides scaled) {
+            val w = with(scaled) { wPx.toDp() }
+            val h = with(scaled) { hPx.toDp() }
+            Box(modifier = Modifier.requiredSize(w, h)) {
+                content()
             }
         }
     }
