@@ -405,7 +405,11 @@ private class Pet3DController(
             try {
                 val bytes = context.resources.openRawResource(sp.kind.raw)
                     .use { it.readBytes() }
-                val a = loader.createAsset(ByteBuffer.wrap(bytes)) ?: continue
+                val a = loader.createAsset(ByteBuffer.wrap(bytes))
+                if (a == null) {
+                    Log.e(TAG, "createAsset вернул null для ${sp.kind.id} (${bytes.size} байт)")
+                    continue
+                }
                 rl.loadResources(a)
                 a.releaseSourceData()
                 s.addEntities(a.entities)
