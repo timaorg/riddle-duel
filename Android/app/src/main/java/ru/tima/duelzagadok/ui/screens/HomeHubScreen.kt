@@ -112,12 +112,21 @@ fun HomeHubScreen(vm: DuoViewModel) {
         }
         while (true) {
             val care = vm.controller.petCare.value
-            val wantSleep = care.energy < 25 || care.mood < 25
-            if (wantSleep) {
+            val moodAnim = care.emotion()
+            if (moodAnim == "sleepy") {
                 petSetAnim(0, "sleep"); lifeAnim = "sleep"
                 delay(12_000)
-                petSetAnim(0, "idle"); lifeAnim = "idle"
+                petSetAnim(0, moodAnim); lifeAnim = moodAnim
                 delay(4_000)
+                continue
+            }
+            // Показать настроение (happy/sad/hungry/angry/curious/idle).
+            petSetAnim(0, moodAnim); lifeAnim = moodAnim
+            delay(6_000)
+            if (care.energy < 35) {
+                // Устал — сидит.
+                petSetAnim(0, "sit"); lifeAnim = "sit"
+                delay(7_000)
                 continue
             }
             // Погулять: идём плавно, небольшими шагами (модель «шагает» в такт).
@@ -133,9 +142,10 @@ fun HomeHubScreen(vm: DuoViewModel) {
             delay(350)
             // Сесть отдохнуть.
             petSetAnim(0, "sit"); lifeAnim = "sit"
-            delay(7_000)
-            petSetAnim(0, "idle"); lifeAnim = "idle"
             delay(5_000)
+            val mood2 = vm.controller.petCare.value.emotion()
+            petSetAnim(0, mood2); lifeAnim = mood2
+            delay(4_000)
         }
     }
     LaunchedEffect(user?.uid) {

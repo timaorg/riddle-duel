@@ -193,6 +193,8 @@ private const val PET_CALL = "call"
 private const val PET_RUN = "run"
 private const val PET_HIT = "hit"
 private const val PET_FLY = "fly"
+// Эмоции (клипы, собранные из поз модели: уши/голова/хвост/веки/пасть)
+val PET_EMOTIONS: List<String> = listOf("happy", "sad", "hungry", "angry", "curious", "sleepy")
 
 /** Доступные анимации питомца (кнопки в гардеробе и в круге клика). */
 val PET_ANIMS: List<Pair<String, String>> = listOf(
@@ -457,7 +459,9 @@ private class Pet3DController(
                     PET_SLEEP to "sleep", PET_REACTION to "reaction",
                     PET_SIT to "sit", PET_EAT to "eat", PET_JUMP to "jump",
                     PET_WALK to "walk", PET_CALL to "call", PET_RUN to "run",
-                    PET_HIT to "hit", PET_FLY to "fly", "idle_alt" to "idle_alt"
+                    PET_HIT to "hit", PET_FLY to "fly", "idle_alt" to "idle_alt",
+                    "happy" to "happy", "sad" to "sad", "hungry" to "hungry",
+                    "angry" to "angry", "curious" to "curious", "sleepy" to "sleepy"
                 )) {
                     val idx = names.indexOfFirst { it == clipName }
                     if (idx >= 0) clips[key] = idx

@@ -36,6 +36,19 @@ data class PetCare(
         )
     }
 
+    /**
+     * Эмоция питомца по состоянию: клипы happy/sad/hungry/angry/curious/sleepy
+     * (у живых моделей Vuena они есть; старые танец-питомцы просто получат idle).
+     */
+    fun emotion(): String = when {
+        energy < 22 -> "sleepy"
+        satiety < 30 -> "hungry"
+        mood < 30 -> "sad"
+        mood < 45 -> "curious"
+        mood > 82 && satiety > 60 && energy > 50 -> "happy"
+        else -> "idle"
+    }
+
     /** Короткая строка состояния для панели в лобби. */
     fun hint(): String = when {
         hungry && sad -> "Голодный и грустный"
