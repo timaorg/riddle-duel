@@ -435,7 +435,7 @@ class GameController(
             store.saveShared(updated)
             if (isHost()) {
                 socket.sendState("menu", mapOf("room" to sharedToJson(updated)))
-                socket.sendNav("screenMenu")
+                socket.sendNav("screenHome")
             }
         }
         socket.disconnect()
@@ -1385,7 +1385,10 @@ class GameController(
             "nav" -> if (!isHost()) {
                 val navTarget = payload.str("screen")
                 if (navTarget == "screenMenu") {
-                    // Хозяин вышел из режима — у гостя сессия тоже завершается.
+                    // Хозяин вернулся в лобби — гость тоже возвращается в то же лобби.
+                    emitEvent("screenMenu")
+                } else if (navTarget == "screenHome") {
+                    // Хозяин полностью вышел из комнаты — гость тоже выходит.
                     endSession()
                     emitEvent("screenHome")
                 } else {
@@ -1594,6 +1597,7 @@ class GameController(
 
     private fun applyGuestIntent(action: String, data: JsonObject) {
         var pendingEndSession = false
+        var pendingReturnLobby = false
         val prevRole = myRole.value
         val prevActing = actingRole
         // Намерение пришло от гостя: хост применяет его у себя как хост,
@@ -1651,8 +1655,8 @@ class GameController(
                     }
                 }
                 "leaveToMenu" -> {
-                    // Гость вышел из режима: хост тоже завершает сессию.
-                    pendingEndSession = true
+                    // Гость вышел из режима: хост возвращается в то же лобби.
+                    pendingReturnLobby = true
                 }
                 "chkMove" -> {
                     val from = (data["from"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content?.toIntOrNull() }
@@ -1697,6 +1701,10 @@ class GameController(
             endSession()
             emitEvent("screenHome")
         }
+        if (pendingReturnLobby) {
+            runCatching { socket.sendNav("screenMenu") }
+            emitEvent("screenMenu")
+        }
     }
 
     // ===== утилиты =====
@@ -1720,13 +1728,14 @@ class GameController(
     fun dismissOverlay() { overlay.value = null }
 
     fun leaveToMenu(emit: Boolean = true) {
-        // Гость сообщает хосту, что вышел: сессия у обоих завершается,
-        // возврат в этот режим возможен только по новой сессии.
+        // Возврат из режима в лобби: комната и её игроки сохраняются,
+        // чтобы у обоих осталось одно общее лобби.
         if (!isHost()) {
             runCatching { socket.sendIntent("leaveToMenu") }
+        } else {
+            runCatching { socket.sendNav("screenMenu") }
         }
-        endSession()
-        if (emit) emitEvent("screenHome")
+        if (emit) emitEvent("screenMenu")
     }
 
     /** Уровень и таймер в «Загадках»: хозяин меняет у себя, гость шлёт намерение. */

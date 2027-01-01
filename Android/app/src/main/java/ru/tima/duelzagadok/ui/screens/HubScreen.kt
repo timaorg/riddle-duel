@@ -148,19 +148,19 @@ fun HubScreen(vm: DuoViewModel) {
     ) {
         when {
             guestPetId != null -> listOf(
-                // хозяин — по центру чуть левее, гость — рядом справа (уменьшенные)
+                // Компактно: хозяин слева, гость справа, не перекрывают друг друга.
                 StagePet(
-                    PetKind.byId(hostPetId), x = 0.12f, scale = 0.74f,
+                    PetKind.byId(hostPetId), x = -0.20f, scale = 0.38f,
                     anim = hostAnim, outfit = hostOutfit
                 ),
                 StagePet(
-                    PetKind.byId(guestPetId), x = 0.34f, scale = 0.40f,
+                    PetKind.byId(guestPetId), x = 0.20f, scale = 0.38f,
                     anim = guestAnim, outfit = guestOutfit
                 )
             )
             else -> listOf(
                 StagePet(
-                    PetKind.byId(if (myRole == 1) hostPetId else chosenPet), x = 0.12f, scale = 0.74f,
+                    PetKind.byId(if (myRole == 1) hostPetId else chosenPet), x = 0f, scale = 0.55f,
                     anim = if (myRole == 1) hostAnim else chosenPetAnim,
                     outfit = if (myRole == 1) hostOutfit else chosenPetOutfit
                 )
@@ -433,6 +433,23 @@ fun HubScreen(vm: DuoViewModel) {
                 verticalArrangement = Arrangement.Bottom
             ) {
                 ErrorText(err.ifEmpty { wsError })
+                if (shared != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .duoGlass(RoundedCornerShape(12.dp), DuoGlassChipStyle)
+                            .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(12.dp))
+                            .clickable {
+                                vm.controller.endSession()
+                                vm.rootTo(DuoScreen.Home)
+                            }
+                            .padding(vertical = 9.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("ВЫЙТИ ИЗ ЛОББИ", color = Color(0xFFFFB4B4), fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 0.5.sp)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()

@@ -44,7 +44,8 @@ class DuoViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             controller.events.collect { e ->
                 when {
-                    e == "screenHome" || e == "screenMenu" -> rootTo(DuoScreen.Home)
+                    e == "screenHome" -> rootTo(DuoScreen.Home)
+                    e == "screenMenu" -> rootTo(DuoScreen.Menu)
                     e.startsWith("screen") -> {
                         val target = DuoScreen.entries.firstOrNull { it.name.lowercase() == e.removePrefix("screen").lowercase() }
                         if (target != null) go(target)
