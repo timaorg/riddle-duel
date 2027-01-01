@@ -12,7 +12,7 @@ android {
     defaultConfig {
         applicationId = "ru.tima.duelzagadok"
         minSdk = 23
-        targetSdk = 35
+        targetSdk = 34
         versionCode = 16
         versionName = "5.4.13-native-2"
         vectorDrawables { useSupportLibrary = true }

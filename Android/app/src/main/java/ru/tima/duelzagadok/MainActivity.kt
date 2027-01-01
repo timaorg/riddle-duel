@@ -4,7 +4,6 @@ import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -18,12 +17,10 @@ class MainActivity : ComponentActivity() {
         requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         // Единый edge-to-edge на всех версиях Android: контент рисуется под
         // системными панелями, а отступы под вырез/панели добавляет Compose.
-        enableEdgeToEdge()
         installSplashScreen()
         super.onCreate(savedInstanceState)
         // Полноэкранный игровой режим: прячем статус-бар (часы/батарея),
-        // навигацию и системный caption-бар с названием приложения.
-        WindowCompat.setDecorFitsSystemWindows(window, false)
+        // навигацию и caption-бар с названием приложения.
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
             window.attributes = window.attributes.apply {
                 layoutInDisplayCutoutMode =
@@ -43,7 +40,9 @@ class MainActivity : ComponentActivity() {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         controller.systemBarsBehavior =
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        controller.hide(WindowInsetsCompat.Type.systemBars())
+        controller.hide(
+            WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.captionBar()
+        )
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

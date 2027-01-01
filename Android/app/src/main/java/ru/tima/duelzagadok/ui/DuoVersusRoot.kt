@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.Composable
@@ -83,7 +81,7 @@ fun DuoVersusRoot() {
         } else {
             CompositionLocalProvider(LocalDuoHazeState provides hazeState) {
                 HubBackground(modifier = Modifier.hazeSource(hazeState))
-                Box(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                Box(modifier = Modifier.fillMaxSize()) {
                 AdaptiveScreenBox {
                 AnimatedContent(
                     targetState = screen,
