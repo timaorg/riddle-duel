@@ -53,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import ru.tima.duelzagadok.core.FriendItem
@@ -87,12 +88,55 @@ fun HomeHubScreen(vm: DuoViewModel) {
     val chosenPet by vm.controller.chosenPet.collectAsState()
     val petAnim by vm.controller.chosenPetAnim.collectAsState()
     val petOutfit by vm.controller.chosenPetOutfit.collectAsState()
+    val care by vm.controller.petCare.collectAsState()
     var lastTapAt by remember { mutableStateOf(0L) }
+    var petX by remember { mutableStateOf(0f) }
     val pet = remember(chosenPet) { PetKind.byId(chosenPet) }
+    // Живой питомец сам себя занимает: гуляет, садится или спит по состоянию.
+    // Анимация задаётся снаружи, а движение — мягким смещением по X.
+    var lifeAnim by remember { mutableStateOf("") }
 
     LaunchedEffect(user?.uid) {
         if (user == null) { friends = emptyList(); invites = emptyList(); return@LaunchedEffect }
         vm.friends.friendsFlow().collectLatest { friends = it }
+    }
+
+    // Самостоятельная жизнь питомца (только для живых моделей Vuena).
+    // Работает, пока игрок не выбрал конкретное действие в гардеробе (anim != idle).
+    LaunchedEffect(pet.living, pet.id, petAnim) {
+        if (!pet.living) { lifeAnim = ""; return@LaunchedEffect }
+        if (petAnim.isNotEmpty() && petAnim != "idle") {
+            // Игрок сам выбрал действие — не мешаем.
+            lifeAnim = petAnim
+            return@LaunchedEffect
+        }
+        while (true) {
+            val care = vm.controller.petCare.value
+            val wantSleep = care.energy < 25 || care.mood < 25
+            if (wantSleep) {
+                petSetAnim(0, "sleep"); lifeAnim = "sleep"
+                delay(12_000)
+                petSetAnim(0, "idle"); lifeAnim = "idle"
+                delay(4_000)
+                continue
+            }
+            // Погулять: идём плавно, небольшими шагами (модель «шагает» в такт).
+            val dir = if (kotlin.random.Random.nextBoolean()) 1f else -1f
+            petSetAnim(0, "walk"); lifeAnim = "walk"
+            val from = petX
+            val target = (petX + dir * 0.30f).coerceIn(-0.34f, 0.34f)
+            val steps = 12
+            for (i in 1..steps) {
+                petX = from + (target - from) * i / steps
+                delay(85)
+            }
+            delay(350)
+            // Сесть отдохнуть.
+            petSetAnim(0, "sit"); lifeAnim = "sit"
+            delay(7_000)
+            petSetAnim(0, "idle"); lifeAnim = "idle"
+            delay(5_000)
+        }
     }
     LaunchedEffect(user?.uid) {
         if (user == null) return@LaunchedEffect
@@ -110,8 +154,9 @@ fun HomeHubScreen(vm: DuoViewModel) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             HubPet(
                 kind = pet,
-                anim = petAnim,
+                anim = if (pet.living && lifeAnim.isNotEmpty()) lifeAnim else petAnim,
                 outfit = petOutfit,
+                x = if (pet.living) petX else 0f,
                 modifier = Modifier
                     .size(320.dp)
                     .pointerInput(pet) {
@@ -279,6 +324,29 @@ fun HomeHubScreen(vm: DuoViewModel) {
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    if (pet.living) {
+                        // Панель ухода — только у живых питомцев (Vuena).
+                        Column(
+                            modifier = Modifier
+                                .width(230.dp)
+                                .duoGlass(RoundedCornerShape(12.dp), DuoGlassChipStyle)
+                                .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(12.dp))
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            horizontalAlignment = Alignment.Start
+                        ) {
+                            Text(
+                                "${care.hint()}  •  ${care.mood} / ${care.satiety} / ${care.energy}",
+                                color = Color(0xFFDDE3FF), fontSize = 10.sp, fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
+                            )
+                            Spacer(Modifier.height(5.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                CareChip("Корм") { vm.controller.petFeed(); petTrigger(0, "eat") }
+                                CareChip("Гладить") { vm.controller.petPet(); petTrigger(0, "call") }
+                                CareChip("Спать") { vm.controller.petSleep(); petTrigger(0, "sleep") }
+                            }
+                        }
+                    }
                     Box(
                         modifier = Modifier
                             .width(230.dp)
@@ -377,4 +445,18 @@ private fun modeTitle(mode: Mode): String = when (mode) {
     Mode.Words -> "Слова"
     Mode.TruthOrDare -> "Правда или действие"
     Mode.Watch -> "Смотреть вместе"
+}
+
+@Composable
+private fun CareChip(label: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(9.dp))
+            .background(Color(0x33FFFFFF))
+            .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(9.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+    ) {
+        Text(label, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+    }
 }

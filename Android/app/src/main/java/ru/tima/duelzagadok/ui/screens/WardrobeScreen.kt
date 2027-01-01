@@ -64,6 +64,7 @@ fun WardrobeScreen(vm: DuoViewModel) {
     val chosenPet by vm.controller.chosenPet.collectAsState()
     val chosenAnim by vm.controller.chosenPetAnim.collectAsState()
     val chosenOutfit by vm.controller.chosenPetOutfit.collectAsState()
+    val care by vm.controller.petCare.collectAsState()
     var lastTapAt by remember { mutableStateOf(0L) }
     val pet = remember(chosenPet) { PetKind.byId(chosenPet) }
 
@@ -134,14 +135,14 @@ fun WardrobeScreen(vm: DuoViewModel) {
                     SectionTitle("Питомец")
                     Spacer(Modifier.height(4.dp))
                     WrapChips(
-                        items = PetKind.entries.map { it.id to it.title },
+                        items = PetKind.entries.sortedBy { if (it.living) 0 else 1 }.map { it.id to it.title },
                         selected = chosenPet.ifEmpty { "panda" }
                     ) { id -> vm.controller.choosePet(id) }
                     Spacer(Modifier.height(10.dp))
-                    SectionTitle("Анимация")
+                    SectionTitle(if (pet.living) "Действия" else "Анимация")
                     Spacer(Modifier.height(4.dp))
                     WrapChips(
-                        items = PET_ANIMS,
+                        items = if (pet.living) PET_LIVING_ANIMS else PET_ANIMS,
                         selected = chosenAnim.ifEmpty { "idle" }
                     ) { anim ->
                         vm.controller.choosePetAnim(anim)
@@ -157,9 +158,43 @@ fun WardrobeScreen(vm: DuoViewModel) {
                         vm.controller.choosePetOutfit(outfit)
                         petSetOutfit(0, outfit)
                     }
+                    if (pet.living) {
+                        Spacer(Modifier.height(12.dp))
+                        SectionTitle("Уход")
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "${care.hint()}   •   Настроение ${care.mood}   Сытость ${care.satiety}   Энергия ${care.energy}",
+                            color = Color(0xFFCDD4F2), fontSize = 10.sp
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        WrapChips(
+                            items = listOf(
+                                "feed" to "Покормить",
+                                "pet" to "Погладить",
+                                "play" to "Поиграть",
+                                "sleep" to "Спать"
+                            ),
+                            selected = ""
+                        ) { action ->
+                            when (action) {
+                                "feed" -> vm.controller.petFeed()
+                                "pet" -> vm.controller.petPet()
+                                "play" -> vm.controller.petPlay()
+                                "sleep" -> vm.controller.petSleep()
+                            }
+                            val clip = when (action) {
+                                "feed" -> "eat"
+                                "play" -> "jump"
+                                "sleep" -> "sleep"
+                                else -> "call"
+                            }
+                            petTrigger(0, clip)
+                        }
+                    }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Нажмите на питомца — реакция. Двойной тап по сцене — следующий питомец.",
+                        if (pet.living) "Один тап по питомцу — реакция. Двойной тап — следующий питомец."
+                        else "Нажмите на питомца — реакция. Двойной тап по сцене — следующий питомец.",
                         color = Color(0xFFB9C0E0), fontSize = 10.sp
                     )
                 }

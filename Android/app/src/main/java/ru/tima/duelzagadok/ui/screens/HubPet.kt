@@ -31,11 +31,17 @@ enum class PetKind(
     Chameleon("chameleon", "Хамелеон", R.raw.pet_chameleon, -1f, 2.0f),
     Bull("bull", "Бык", R.raw.pet_bull, -1f, 2.0f),
     Beaver("beaver", "Бобр", R.raw.pet_beaver, -1f, 2.0f),
-    Bear("bear", "Медведь", R.raw.pet_bear, -1f, 2.0f);
+    Bear("bear", "Медведь", R.raw.pet_bear, -1f, 2.0f),
+    Cat("cat", "Кот", R.raw.pet_cat, 0f, 0.562f),
+    Fox("fox", "Лиса", R.raw.pet_fox, 0f, 0.641f),
+    Owl("owl", "Сова", R.raw.pet_owl, 0f, 0.637f);
+
+    /** Живой питомец с настоящим скелетом (Vuena): у него есть действия, а не только танец. */
+    val living: Boolean get() = this == Cat || this == Fox || this == Owl
 
     companion object {
         fun byId(id: String?): PetKind =
-            entries.firstOrNull { it.id == id } ?: Panda
+            entries.firstOrNull { it.id == id } ?: Cat
     }
 }
 
@@ -60,11 +66,12 @@ fun HubPet(
     kind: PetKind,
     anim: String = "idle",
     outfit: String = "",
+    x: Float = 0f,
     modifier: Modifier = Modifier
 ) {
     Box(modifier = modifier) {
         Pet3DView(
-            stage = listOf(StagePet(kind, scale = 0.85f, anim = anim, outfit = outfit)),
+            stage = listOf(StagePet(kind, x = x, scale = 0.85f, anim = anim, outfit = outfit)),
             modifier = Modifier.fillMaxSize()
         )
     }

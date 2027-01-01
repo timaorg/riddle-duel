@@ -147,6 +147,9 @@ private object PetFilament {
 
     /** Сменить наряд питомца ("", "hat", "cap", "glasses", "scarf"). */
     fun setOutfit(slot: Int, outfit: String) { controller?.setOutfit(slot, outfit) }
+
+    /** Проиграть действие один раз и вернуться к покою. */
+    fun trigger(slot: Int, anim: String) { controller?.trigger(slot, anim) }
 }
 
 /** Тап по 3D-питомцу в текущей сцене (0 — хозяин, 1 — гость). */
@@ -157,6 +160,9 @@ fun petSetAnim(slot: Int, anim: String) { PetFilament.setAnim(slot, anim) }
 
 /** Смена наряда 3D-питомца. */
 fun petSetOutfit(slot: Int, outfit: String) { PetFilament.setOutfit(slot, outfit) }
+
+/** Разовое действие питомца (еда, прыжок, голос): проиграть и вернуться к покою. */
+fun petTrigger(slot: Int, anim: String) { PetFilament.trigger(slot, anim) }
 
 private class PetSlot(
     var kind: PetKind,
@@ -179,6 +185,14 @@ private const val PET_IDLE = "idle"
 private const val PET_REACTION = "reaction"
 private const val PET_SLEEP = "sleep"
 private const val PET_SOMERSAULT = "somersault"
+private const val PET_SIT = "sit"
+private const val PET_EAT = "eat"
+private const val PET_JUMP = "jump"
+private const val PET_WALK = "walk"
+private const val PET_CALL = "call"
+private const val PET_RUN = "run"
+private const val PET_HIT = "hit"
+private const val PET_FLY = "fly"
 
 /** Доступные анимации питомца (кнопки в гардеробе и в круге клика). */
 val PET_ANIMS: List<Pair<String, String>> = listOf(
@@ -188,6 +202,19 @@ val PET_ANIMS: List<Pair<String, String>> = listOf(
     "lezginka" to "Лезгинка",
     "somersault" to "Сальто",
     "sleep" to "Спать"
+)
+
+/** Действия живого питомца (модели Vuena: кот, лиса, сова). */
+val PET_LIVING_ANIMS: List<Pair<String, String>> = listOf(
+    "idle" to "Покой",
+    "sit" to "Сидеть",
+    "sleep" to "Спать",
+    "walk" to "Гулять",
+    "jump" to "Прыжок",
+    "eat" to "Есть",
+    "call" to "Голос",
+    "run" to "Бег",
+    "hit" to "Обиделся"
 )
 
 /** Наряды питомца. */
@@ -381,18 +408,23 @@ private class Pet3DController(
         if (!isAlive) return
         val same = newStage == stage && slots.size == newStage.size
         if (same) return
-        // Изменились только анимация/наряд — не перезагружаем модели, обновляем слоты.
-        val onlyStyle = newStage.size == slots.size &&
-            slots.zip(newStage).all { (s, sp) -> s.stage.copy(anim = sp.anim, outfit = sp.outfit) == sp }
-        if (onlyStyle) {
+        // Те же питомцы в том же количестве — перезагружать модели не нужно:
+        // меняем только позицию/масштаб и (если изменились) анимацию/наряд.
+        val sameKinds = newStage.size == slots.size &&
+            slots.indices.all { slots[it].kind == newStage[it].kind }
+        if (sameKinds) {
             stage = newStage
             slots.forEachIndexed { i, s ->
                 val sp = newStage[i]
+                val styleChanged = s.stage.anim != sp.anim || s.stage.outfit != sp.outfit
                 s.stage = sp
-                if (!s.oneShot) applyAnim(s, sp.anim)
-                s.outfit = sp.outfit
-                applyOutfit(s)
+                if (styleChanged) {
+                    if (!s.oneShot) applyAnim(s, sp.anim)
+                    s.outfit = sp.outfit
+                    applyOutfit(s)
+                }
             }
+            applyLayout()
             return
         }
         stage = newStage
@@ -422,7 +454,10 @@ private class Pet3DController(
                 for ((key, clipName) in listOf(
                     PET_IDLE to "idle", "dance" to "dance", "waltz" to "waltz",
                     "lezginka" to "lezginka", PET_SOMERSAULT to "somersault",
-                    PET_SLEEP to "sleep", PET_REACTION to "reaction"
+                    PET_SLEEP to "sleep", PET_REACTION to "reaction",
+                    PET_SIT to "sit", PET_EAT to "eat", PET_JUMP to "jump",
+                    PET_WALK to "walk", PET_CALL to "call", PET_RUN to "run",
+                    PET_HIT to "hit", PET_FLY to "fly", "idle_alt" to "idle_alt"
                 )) {
                     val idx = names.indexOfFirst { it == clipName }
                     if (idx >= 0) clips[key] = idx
@@ -433,6 +468,10 @@ private class Pet3DController(
                     clips["dance"] = base
                     if (names.indexOfFirst { it == "dance_reverse" || it == "dance2" }.also { if (it >= 0) clips["dance2"] = it } >= 0) Unit
                     names.indexOfFirst { it == "reaction" }.takeIf { it >= 0 }?.let { clips[PET_REACTION] = it }
+                }
+                // У живых питомцев (Vuena) нет клипа reaction — реакцией на тап будет hit.
+                if (!clips.containsKey(PET_REACTION)) {
+                    clips[PET_HIT]?.let { clips[PET_REACTION] = it }
                 }
                 val outfitEnts = LinkedHashMap<String, IntArray>()
                 for ((key, ents) in OUTFIT_ENTITIES) {
@@ -509,14 +548,26 @@ private class Pet3DController(
         slot.currentClip = anim
         slot.currentIndex = idx
         slot.startNanos = 0L
-        // Сальто проигрывается один раз и возвращает покой; сон и остальные — цикл.
-        slot.oneShot = anim == PET_SOMERSAULT
+        // Разовые: сальто, прыжок, реакция и «голос» — после них возвращаемся к покою.
+        // Сон, сидение, еда и ходьба — циклические состояния.
+        slot.oneShot = anim == PET_SOMERSAULT || anim == PET_JUMP || anim == PET_REACTION || anim == PET_CALL
         slot.pendingClip = if (slot.oneShot) PET_IDLE else null
     }
 
     fun setAnim(slotIndex: Int, anim: String) {
         val slot = slots.getOrNull(slotIndex) ?: return
         applyAnim(slot, anim)
+    }
+
+    /** Разовая реакция: проигрываем клип один раз и возвращаемся к покою. */
+    fun trigger(slotIndex: Int, anim: String) {
+        val slot = slots.getOrNull(slotIndex) ?: return
+        val idx = slot.clipIndices[anim] ?: return
+        slot.currentClip = PET_IDLE
+        slot.currentIndex = idx
+        slot.startNanos = 0L
+        slot.oneShot = true
+        slot.pendingClip = PET_IDLE
     }
 
     fun setOutfit(slotIndex: Int, outfit: String) {

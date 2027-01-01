@@ -59,6 +59,8 @@ class RoomStore(context: Context) {
         const val CHOSEN_PET = "duel_chosen_pet"
         const val PET_ANIM = "duel_pet_anim"
         const val PET_OUTFIT = "duel_pet_outfit"
+        const val PET_CARE = "duel_pet_care"
+        const val PET_LIVING_MIGRATED = "duel_pet_living_v1"
         const val SESSION_ROOM = "duel_session_room"
         const val LAST_NICK = "duel_last_nick"
         const val BANNED_ROOMS = "duel_banned_rooms"
@@ -72,7 +74,7 @@ class RoomStore(context: Context) {
     }
 
     /** Выбранный питомец (id модели); переживает перезапуск приложения. */
-    fun chosenPet(): String = prefs.getString(CHOSEN_PET, "") ?: ""
+    fun chosenPet(): String = (prefs.getString(CHOSEN_PET, "") ?: "").ifEmpty { "cat" }
 
     fun saveChosenPet(id: String) {
         prefs.edit().putString(CHOSEN_PET, id).apply()
@@ -90,6 +92,22 @@ class RoomStore(context: Context) {
 
     fun savePetOutfit(outfit: String) {
         prefs.edit().putString(PET_OUTFIT, outfit).apply()
+    }
+
+    /** Однократная миграция на живого питомца (Vuena). */
+    fun petLivingMigrated(): Boolean = prefs.getBoolean(PET_LIVING_MIGRATED, false)
+
+    fun setPetLivingMigrated() { prefs.edit().putBoolean(PET_LIVING_MIGRATED, true).apply() }
+
+    /** Состояние питомца (настроение/сытость/энергия). */
+    fun petCare(): PetCare {
+        val raw = prefs.getString(PET_CARE, null) ?: return PetCare()
+        return runCatching { DuoJson.decodeFromString<PetCare>(raw) }.getOrDefault(PetCare())
+    }
+
+    fun savePetCare(care: PetCare) {
+        val raw = runCatching { DuoJson.encodeToString(care) }.getOrNull() ?: return
+        prefs.edit().putString(PET_CARE, raw).apply()
     }
 
     fun saveSession(key: String, role: Int, nick: String) {

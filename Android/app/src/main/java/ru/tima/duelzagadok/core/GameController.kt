@@ -39,6 +39,17 @@ enum class Mode(val id: String, val prefix: String) {
 
 data class OverlayResult(val correct: Boolean, val answer: String, val custom: String, val seq: Int)
 
+/** Живые питомцы (Vuena) и их действия. */
+private val LIVING_PETS = setOf("cat", "fox", "owl")
+private val LIVING_ANIMS = setOf(
+    "idle", "sit", "sleep", "walk", "jump", "eat", "call", "run", "hit", "fly", "idle_alt"
+)
+private val DANCE_ANIMS = setOf("idle", "dance", "waltz", "lezginka", "somersault", "sleep")
+
+private fun sanitizePetAnim(petId: String, anim: String): String =
+    if (petId in LIVING_PETS) anim.takeIf { it in LIVING_ANIMS } ?: "idle"
+    else anim.takeIf { it in DANCE_ANIMS } ?: "idle"
+
 /**
  * Контроллер комнаты: общая комната (меню), пять режимов, роль хост/гость,
  * WebSocket-синхронизация. Хост держит истинное состояние, гость шлёт intent.
@@ -77,6 +88,7 @@ class GameController(
     val chosenPet = MutableStateFlow(store.chosenPet())
     val chosenPetAnim = MutableStateFlow(store.petAnim())
     val chosenPetOutfit = MutableStateFlow(store.petOutfit())
+    val petCare = MutableStateFlow(store.petCare().decayed())
     var pendingDuration: Int = 20
     var pendingLevel: String = "easy"
     var lastLaunchedModeSeq: Int = 0
@@ -89,8 +101,35 @@ class GameController(
     private val _events = MutableSharedFlow<String>(extraBufferCapacity = 32)
     val events: SharedFlow<String> = _events
 
+    private var petCareJob: Job? = null
+
     init {
         chosenMode.value = store.chosenMode()
+        store.savePetCare(petCare.value)
+        // Однократно переводим питомца на живую модель (Vuena) — чтобы показать уход.
+        if (!store.petLivingMigrated()) {
+            store.setPetLivingMigrated()
+            chosenPet.value = "cat"
+            store.saveChosenPet("cat")
+            chosenPetAnim.value = "idle"
+            store.savePetAnim("idle")
+        }
+        val fixedAnim = sanitizePetAnim(chosenPet.value, chosenPetAnim.value)
+        if (fixedAnim != chosenPetAnim.value) {
+            chosenPetAnim.value = fixedAnim
+            store.savePetAnim(fixedAnim)
+        }
+        // Питомец «живёт» и при открытом приложении: раз в полминуты обновляем состояние.
+        petCareJob = scope.launch {
+            while (true) {
+                delay(30_000)
+                val next = petCare.value.decayed()
+                if (next != petCare.value) {
+                    petCare.value = next
+                    store.savePetCare(next)
+                }
+            }
+        }
         socket.onConnected = {
             connected.value = true
             sendHello()
@@ -148,11 +187,17 @@ class GameController(
         saveShared(s.copy(petOutfits = arr))
     }
 
+    /** Анимация, которую понимает конкретная модель: иначе сбрасываем в покой. */
+    private fun sanitizeAnim(petId: String, anim: String): String = sanitizePetAnim(petId, anim)
+
     /** Выбор питомца игроком: сохраняем локально и отдаём в общую комнату. */
     fun choosePet(id: String) {
         val clean = id.ifEmpty { "panda" }
         chosenPet.value = clean
         store.saveChosenPet(clean)
+        // Смена типа питомца может оставить анимацию, которой у новой модели нет.
+        val fixed = sanitizeAnim(clean, chosenPetAnim.value)
+        if (fixed != chosenPetAnim.value) choosePetAnim(fixed)
         val s = shared.value
         if (s != null) {
             val idx = if (myRole.value == 1) 1 else 0
@@ -165,6 +210,52 @@ class GameController(
             pets[idx] = clean
             saveShared(s.copy(pets = pets))
         }
+    }
+
+    /** Гладкий питомца: настроение растёт, сытость чуть падает (поиграл — проголодался). */
+    fun petPet() {
+        val c = petCare.value
+        petCare.value = c.copy(
+            mood = (c.mood + 8).coerceAtMost(100),
+            satiety = (c.satiety - 1).coerceAtLeast(0),
+            lastSeen = System.currentTimeMillis()
+        )
+        store.savePetCare(petCare.value)
+    }
+
+    /** Покормить: сытость растёт, немного настроения. */
+    fun petFeed() {
+        val c = petCare.value
+        if (c.satiety >= 100) return
+        petCare.value = c.copy(
+            satiety = (c.satiety + 25).coerceAtMost(100),
+            mood = (c.mood + 4).coerceAtMost(100),
+            lastSeen = System.currentTimeMillis()
+        )
+        store.savePetCare(petCare.value)
+    }
+
+    /** Уложить спать: энергия и настроение растут, сытость падает. */
+    fun petSleep() {
+        val c = petCare.value
+        petCare.value = c.copy(
+            energy = (c.energy + 30).coerceAtMost(100),
+            satiety = (c.satiety - 5).coerceAtLeast(0),
+            lastSeen = System.currentTimeMillis()
+        )
+        store.savePetCare(petCare.value)
+    }
+
+    /** Питомец наигрался: энергия падает, настроение растёт. */
+    fun petPlay() {
+        val c = petCare.value
+        petCare.value = c.copy(
+            energy = (c.energy - 12).coerceAtLeast(0),
+            mood = (c.mood + 10).coerceAtMost(100),
+            satiety = (c.satiety - 4).coerceAtLeast(0),
+            lastSeen = System.currentTimeMillis()
+        )
+        store.savePetCare(petCare.value)
     }
 
     /** Выбор режима в лобби без запуска матча: просто фиксируем режим комнаты. */
@@ -1663,6 +1754,8 @@ class GameController(
     }
 
     fun cleanup() {
+        petCareJob?.cancel()
+        petCareJob = null
         stopTicker()
         socket.disconnect()
         scope.cancel()
