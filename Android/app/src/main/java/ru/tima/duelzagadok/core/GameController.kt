@@ -378,7 +378,11 @@ class GameController(
         val clean = key.trim().uppercase()
         if (clean.length !in 3..20) { wsError.value = "Ключ должен быть от 3 до 20 символов"; return }
         setNick(nick.ifEmpty { "Игрок 2" })
-        if (sharedKey.isNotEmpty() && sharedKey != clean) socket.disconnect()
+        // Всегда закрываем прошлое соединение и даём серверу обработать
+        // отключение, иначе при повторном входе в ту же комнату старый сокет
+        // удаляет уже новую сессию (room.peers.delete по тому же clientId) —
+        // и гость перестаёт получать состояние лобби.
+        runCatching { socket.disconnect() }
         sharedKey = clean
         currentKey = clean
         lastLaunchedModeSeq = 0
@@ -393,16 +397,25 @@ class GameController(
         wsError.value = ""
         hostSeen = false
         store.unbanRoom(clean)
-        connectSocket(clean, 1)
-        store.saveSession(clean, 1, myNick.value)
         hostSignalJob?.cancel()
         hostSignalJob = scope.launch {
+            // Пауза, чтобы сервер успел снять старое подключение.
+            delay(350)
+            if (sharedKey == clean && myRole.value == 1) {
+                connectSocket(clean, 1)
+                store.saveSession(clean, 1, myNick.value)
+            }
             delay(20000)
             if (!hostSeen && sharedKey == clean && myRole.value == 1) {
                 wsError.value = "Не удалось подключиться. Проверьте ключ и что хост не вышел из комнаты."
                 leaveRoom()
             }
         }
+    }
+
+    /** Гость просит хозяина заново прислать состояние лобби. */
+    fun requestRoomState() {
+        if (myRole.value == 1 && connected.value) sendHello()
     }
 
     private fun connectSocket(key: String, role: Int) {

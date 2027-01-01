@@ -58,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import ru.tima.duelzagadok.core.FriendItem
 import ru.tima.duelzagadok.core.InviteItem
@@ -119,6 +120,17 @@ fun HubScreen(vm: DuoViewModel) {
             val n = vm.controller.myNick.value.ifEmpty { nick }
             vm.controller.createRoom(n, chosenMode ?: Mode.Riddle, "easy", 20, launchRiddle = false)
             vm.controller.choosePet(chosenPet.ifEmpty { "cat" })
+        }
+    }
+
+    // Гость: если состояние лобби так и не пришло, периодически просим хозяина
+    // прислать его ещё раз (потеря hello/рассинхрон после переподключения).
+    LaunchedEffect(myRole, shared) {
+        if (myRole == 1 && shared == null) {
+            while (shared == null) {
+                delay(2000)
+                vm.controller.requestRoomState()
+            }
         }
     }
 
@@ -433,7 +445,7 @@ fun HubScreen(vm: DuoViewModel) {
                 verticalArrangement = Arrangement.Bottom
             ) {
                 ErrorText(err.ifEmpty { wsError })
-                if (shared != null) {
+                if (shared != null || myRole == 1) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
